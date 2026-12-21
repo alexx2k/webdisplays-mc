@@ -72,7 +72,6 @@ public class RenderRecipe extends Screen {
     
     @Override
     public void extractRenderState(GuiGraphicsExtractor context) {
-        extractBackground(context);
         context.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, CRAFTING_TABLE_GUI_TEXTURES, x, y, 0, 0, SIZE_X, SIZE_Y, 256, 256);
         for(int sy = 0; sy < 3; sy++) {
             for(int sx = 0; sx < 3; sx++) {

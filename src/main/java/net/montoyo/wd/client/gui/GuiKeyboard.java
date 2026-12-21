@@ -7,6 +7,7 @@ package net.montoyo.wd.client.gui;
 import com.mojang.blaze3d.platform.InputConstants;
 import de.keksuccino.rinku.RinkuBrowser;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -116,7 +117,6 @@ public class GuiKeyboard extends WDScreen {
             }
         }
 
-        defaultBackground = showWarning;
         syncTicks = 5;
 
         // Vivecraft VR support disabled for 1.21.1 port
@@ -137,6 +137,12 @@ public class GuiKeyboard extends WDScreen {
             data.mouseType = id;
             browser.setCursor(CefCursorType.fromId(id));
         });
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        // Keep the in-world screen visible while typing.
+        if (showWarning) super.extractBackground(graphics);
     }
 
     @Override
@@ -220,7 +226,6 @@ public class GuiKeyboard extends WDScreen {
             btnOk.setDisabled(true);
             btnOk.setVisible(false);
             showWarning = false;
-            defaultBackground = false;
             if (data != null && data.browser != null) data.browser.setFocus(true);
         }
     }

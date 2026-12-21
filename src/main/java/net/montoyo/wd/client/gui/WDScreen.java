@@ -52,7 +52,6 @@ public abstract class WDScreen extends Screen {
     protected final ArrayList<Control> postDrawList = new ArrayList<>();
     private final HashMap<Class<? extends Event>, Method> eventMap = new HashMap<>();
     protected boolean quitOnEscape = true;
-    protected boolean defaultBackground = true;
     protected int syncTicks = 40;
     private int syncTicksLeft = -1;
 
@@ -155,10 +154,6 @@ public abstract class WDScreen extends Screen {
     }
 
     public void render(GuiGraphicsExtractor poseStack, int mouseX, int mouseY, float ptt) {
-        if(defaultBackground)
-            extractBackground(poseStack);
-
-
         for(Control ctrl: controls)
             ctrl.draw(poseStack, mouseX, mouseY, ptt);
 

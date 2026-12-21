@@ -53,7 +53,6 @@ public class GuiMinePad extends WDScreen {
 
     @Override
     public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float ptt) {
-        extractBackground(graphics);
         int left = (int)vx, top = (int)vy, right = (int)(vx + vw), bottom = (int)(vy + vh);
         graphics.fill(left - 4, top - 4, right + 4, bottom + 4, 0xFF555555);
         graphics.fill(left, top, right, bottom, 0xFF000000);
