@@ -84,8 +84,9 @@ public class TextField extends Control {
 
     }
 
-    public static final int DEFAULT_TEXT_COLOR = 14737632;
-    public static final int DEFAULT_DISABLED_COLOR = 7368816;
+    // EditBox takes ARGB, including the alpha channel for the text and caret.
+    public static final int DEFAULT_TEXT_COLOR = 0xFFE0E0E0;
+    public static final int DEFAULT_DISABLED_COLOR = 0xFF707070;
 
     private final EditBox field;
     private boolean enabled = true;
