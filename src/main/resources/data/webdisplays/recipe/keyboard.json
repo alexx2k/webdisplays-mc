@@ -6,12 +6,8 @@
     "KKK"
   ],
   "key": {
-    "K": {
-      "item": "webdisplays:craftcomp_stonekey"
-    },
-    "P": {
-      "item": "webdisplays:craftcomp_peripheral"
-    }
+    "K": "webdisplays:craftcomp_stonekey",
+    "P": "webdisplays:craftcomp_peripheral"
   },
   "result": {
     "id": "webdisplays:keyboard",

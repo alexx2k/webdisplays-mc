@@ -60,7 +60,7 @@ public class C2SMessageMiniservConnect extends Packet {
                     ServerPlayer sender = getSender(ctx);
                     if (sender != null) {
                         ClientManager cliMgr = Server.getInstance().getClientManager();
-                        byte[] encKey = cliMgr.encryptClientKey(sender.getGameProfile().getId(), modulus, exponent);
+                        byte[] encKey = cliMgr.encryptClientKey(sender.getGameProfile().id(), modulus, exponent);
 
                         if (encKey != null) {
                             WDNetworkRegistry.sendToPlayer(sender, new S2CMessageMiniservKey(encKey));

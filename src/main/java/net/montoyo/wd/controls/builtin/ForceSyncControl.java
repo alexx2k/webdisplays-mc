@@ -2,10 +2,8 @@ package net.montoyo.wd.controls.builtin;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.montoyo.wd.controls.ScreenControl;
 import net.montoyo.wd.core.MissingPermissionException;
@@ -30,7 +28,7 @@ import java.util.function.Function;
  * - Forcing sync after ads finished
  */
 public class ForceSyncControl extends ScreenControl {
-    public static final ResourceLocation id = ResourceLocation.parse("webdisplays:force_sync");
+    public static final Identifier id = Identifier.parse("webdisplays:force_sync");
 
     public ForceSyncControl() {
         super(id);
@@ -61,7 +59,7 @@ public class ForceSyncControl extends ScreenControl {
 
         // If no sync master exists yet, make the requester the master
         if (screen.syncMasterUUID == null) {
-            screen.syncMasterUUID = sender.getGameProfile().getId();
+            screen.syncMasterUUID = sender.getGameProfile().id();
             Log.info("[VideoSync] Force sync: %s became sync master (no previous master)",
                 sender.getName().getString());
         }
@@ -77,7 +75,6 @@ public class ForceSyncControl extends ScreenControl {
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
     public void handleClient(BlockPos pos, BlockSide side, ScreenBlockEntity tes, IPayloadContext ctx) {
         // This shouldn't be called on client - use ForceSyncBroadcast instead
     }

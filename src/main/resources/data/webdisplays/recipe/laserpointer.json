@@ -6,15 +6,9 @@
     "B"
   ],
   "key": {
-    "D": {
-      "item": "webdisplays:craftcomp_laserdiode"
-    },
-    "C": {
-      "item": "webdisplays:craftcomp_batcell"
-    },
-    "B": {
-      "item": "minecraft:oak_button"
-    }
+    "D": "webdisplays:craftcomp_laserdiode",
+    "C": "webdisplays:craftcomp_batcell",
+    "B": "minecraft:oak_button"
   },
   "result": {
     "id": "webdisplays:laserpointer",

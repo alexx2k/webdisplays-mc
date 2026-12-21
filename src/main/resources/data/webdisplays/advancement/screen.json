@@ -1,6 +1,6 @@
 {
   "display": {
-    "icon": { "item": "webdisplays:screen" },
+    "icon": { "id": "webdisplays:screen" },
     "title": { "translate": "advancements.webdisplays.screen.title" },
     "description": { "translate": "advancements.webdisplays.screen.description" },
     "frame": "task"
@@ -27,7 +27,7 @@
       "webdisplays:peripheral",
       "webdisplays:rctrl",
       "webdisplays:redctrl1",
-      "webdisplays:redctrl2",
+      "webdisplays:screen_thin",
       "webdisplays:stonekey",
       "webdisplays:keyboard",
       "webdisplays:server"

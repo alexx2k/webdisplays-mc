@@ -6,24 +6,21 @@ package net.montoyo.wd;
 
 import com.google.gson.Gson;
 import net.minecraft.ChatFormatting;
-import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.advancements.CriterionTrigger;
+import net.minecraft.advancements.triggers.CriterionTrigger;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
-import net.neoforged.neoforge.client.event.ClientChatEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
@@ -67,10 +64,10 @@ public class WebDisplays {
 
     public static SharedProxy PROXY = null;
 
-    public static final ResourceLocation ADV_PAD_BREAK = ResourceLocation.fromNamespaceAndPath("webdisplays", "webdisplays/pad_break");
+    public static final Identifier ADV_PAD_BREAK = Identifier.fromNamespaceAndPath("webdisplays", "pad_break");
     public static final String BLACKLIST_URL = "mod://webdisplays/blacklisted.html";
     public static final Gson GSON = new Gson();
-    public static final ResourceLocation CAPABILITY = ResourceLocation.fromNamespaceAndPath("webdisplays", "customdatacap");
+    public static final Identifier CAPABILITY = Identifier.fromNamespaceAndPath("webdisplays", "customdatacap");
 
     // Event bus stored for config initialization
     private static IEventBus modEventBus;
@@ -118,18 +115,18 @@ public class WebDisplays {
     public WebDisplays(IEventBus bus) {
         INSTANCE = this;
         modEventBus = bus;
+        if (Boolean.getBoolean("webdisplays.gameTests")) ScreenGameTests.register(bus);
 
-        if(FMLEnvironment.dist.isClient()) {
+        if(FMLEnvironment.getDist().isClient()) {
             PROXY = DistSafety.createProxy();
         } else {
             PROXY = new SharedProxy();
         }
 
-        if (FMLEnvironment.dist.isClient()) {
+        if (FMLEnvironment.getDist().isClient()) {
             // proxies are annoying, so from now on, I'mma be just registering stuff in here
             bus.addListener(ClientProxy::onKeybindRegistry);
-            bus.addListener(ClientProxy::onClientSetup);
-            bus.addListener(ClientProxy::onModelRegistryEvent);
+            ClientProxy.registerRenderers(bus);
             NeoForge.EVENT_BUS.addListener(ClientProxy::onDrawSelection);
             NeoForge.EVENT_BUS.addListener(KeyboardCamera::updateCamera);
             NeoForge.EVENT_BUS.addListener(KeyboardCamera::gameTick);
@@ -161,7 +158,7 @@ public class WebDisplays {
         hasOC = ModList.get().isLoaded("opencomputers");
         hasCC = ModList.get().isLoaded("computercraft");
 
-        if (!FMLEnvironment.production) {
+        if (!FMLEnvironment.isProduction()) {
             ScreenControlRegistry.init();
         }
     }
@@ -255,13 +252,13 @@ public class WebDisplays {
 
     @SubscribeEvent
     public void onToss(ItemTossEvent ev) {
-        if(!ev.getEntity().level().isClientSide) {
+        if(!ev.getEntity().level().isClientSide()) {
             ItemStack is = ev.getEntity().getItem();
 
             if(is.getItem() == ItemRegistry.MINEPAD.get()) {
                 CompoundTag tag = is.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
 
-                UUID thrower = ev.getPlayer().getGameProfile().getId();
+                UUID thrower = ev.getPlayer().getGameProfile().id();
                 tag.putLong("ThrowerMSB", thrower.getMostSignificantBits());
                 tag.putLong("ThrowerLSB", thrower.getLeastSignificantBits());
                 tag.putDouble("ThrowHeight", ev.getPlayer().getY() + ev.getPlayer().getEyeHeight());
@@ -273,10 +270,13 @@ public class WebDisplays {
     @SubscribeEvent
     public void onPlayerCraft(PlayerEvent.ItemCraftedEvent ev) {
         if(CommonConfig.hardRecipes && ItemRegistry.isCompCraftItem(ev.getCrafting().getItem()) && (CraftComponent.EXTCARD.makeItemStack().is(ev.getCrafting().getItem()))) {
-            if((ev.getEntity() instanceof ServerPlayer && !hasPlayerAdvancement((ServerPlayer) ev.getEntity(), ADV_PAD_BREAK)) || PROXY.hasClientPlayerAdvancement(ADV_PAD_BREAK) != HasAdvancement.YES) {
+            boolean unlocked = ev.getEntity() instanceof ServerPlayer player
+                    ? hasPlayerAdvancement(player, ADV_PAD_BREAK)
+                    : PROXY.hasClientPlayerAdvancement(ADV_PAD_BREAK) == HasAdvancement.YES;
+            if (!unlocked) {
                 ev.getCrafting().setDamageValue(CraftComponent.BADEXTCARD.ordinal());
 
-                if(!ev.getEntity().level().isClientSide)
+                if(!ev.getEntity().level().isClientSide())
                     ev.getEntity().level().playSound(null, ev.getEntity().getX(), ev.getEntity().getY(), ev.getEntity().getZ(), SoundEvents.ITEM_BREAK, SoundSource.MASTER, 1.0f, 1.0f);
             }
         }
@@ -293,7 +293,7 @@ public class WebDisplays {
             return;
         }
 
-        if(!ev.getEntity().level().isClientSide && ev.getEntity() instanceof ServerPlayer serverPlayer) {
+        if(!ev.getEntity().level().isClientSide() && ev.getEntity() instanceof ServerPlayer serverPlayer) {
             WDDCapability cap = WDDCapability.get(serverPlayer);
 
             if(cap.isFirstRun()) {
@@ -311,8 +311,8 @@ public class WebDisplays {
 
     @SubscribeEvent
     public void onLogOut(PlayerEvent.PlayerLoggedOutEvent ev) {
-        if(!ev.getEntity().level().isClientSide)
-            Server.getInstance().getClientManager().revokeClientKey(ev.getEntity().getGameProfile().getId());
+        if(!ev.getEntity().level().isClientSide())
+            Server.getInstance().getClientManager().revokeClientKey(ev.getEntity().getGameProfile().id());
     }
 
     @SubscribeEvent
@@ -337,13 +337,7 @@ public class WebDisplays {
         }
     }
 
-    @SubscribeEvent
-    public void onClientChat(ClientChatEvent ev) {
-        if(ev.getMessage().equals("!WD render recipes"))
-            PROXY.renderRecipes();
-    }
-
-    private boolean hasPlayerAdvancement(ServerPlayer ply, ResourceLocation rl) {
+    private boolean hasPlayerAdvancement(ServerPlayer ply, Identifier rl) {
         MinecraftServer server = PROXY.getServer();
         if(server == null)
             return false;
@@ -359,7 +353,7 @@ public class WebDisplays {
     public static DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, "webdisplays");
 
     private static SoundEvent registerSound(String resName) {
-        ResourceLocation resLoc = ResourceLocation.fromNamespaceAndPath("webdisplays", resName);
+        Identifier resLoc = Identifier.fromNamespaceAndPath("webdisplays", resName);
         SoundEvent ret = SoundEvent.createVariableRangeEvent(resLoc);
 
         SOUNDS.register(resName, () -> ret);

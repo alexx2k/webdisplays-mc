@@ -2,9 +2,7 @@ package net.montoyo.wd.controls.builtin;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.montoyo.wd.controls.ScreenControl;
 import net.montoyo.wd.core.MissingPermissionException;
@@ -17,7 +15,7 @@ import net.montoyo.wd.utilities.math.Vector2i;
 import java.util.function.Function;
 
 public class ScreenModifyControl extends ScreenControl {
-	public static final ResourceLocation id = ResourceLocation.parse("webdisplays:mod_screen");
+	public static final Identifier id = Identifier.parse("webdisplays:mod_screen");
 	
 	public enum ControlType {
 		RESOLUTION, ROTATION
@@ -64,7 +62,6 @@ public class ScreenModifyControl extends ScreenControl {
 	}
 	
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public void handleClient(BlockPos pos, BlockSide side, ScreenBlockEntity tes, IPayloadContext ctx) {
 		switch (type) {
 			case RESOLUTION -> tes.setResolution(side, res);

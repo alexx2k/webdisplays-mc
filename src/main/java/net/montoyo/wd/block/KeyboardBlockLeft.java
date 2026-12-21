@@ -8,7 +8,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
@@ -19,14 +18,13 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.montoyo.wd.core.DefaultPeripheral;
 import net.montoyo.wd.entity.KeyboardBlockEntity;
 import net.montoyo.wd.item.ItemLinker;
@@ -36,7 +34,7 @@ import org.jetbrains.annotations.NotNull;
 
 public class KeyboardBlockLeft extends PeripheralBlock {
     public static final EnumProperty<DefaultPeripheral> TYPE = EnumProperty.create("type", DefaultPeripheral.class);
-    public static final DirectionProperty FACING = DirectionProperty.create("facing", Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST);
+    public static final EnumProperty<Direction> FACING = EnumProperty.create("facing", Direction.class, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST);
 //    public static final DirectionProperty HALF = DirectionProperty.create("facing", Direction.EAST, Direction.WEST);
     
     public static final VoxelShape[] KEYBOARD_AABBS = new VoxelShape[]{
@@ -48,8 +46,8 @@ public class KeyboardBlockLeft extends PeripheralBlock {
     
     private static final Property<?>[] properties = new Property<?>[] {TYPE, FACING};
 
-    public KeyboardBlockLeft() {
-        super(DefaultPeripheral.KEYBOARD);
+    public KeyboardBlockLeft(Properties props) {
+        super(props, DefaultPeripheral.KEYBOARD);
     }
     
     // TODO: make non static (for extensibility purposes)
@@ -98,9 +96,9 @@ public class KeyboardBlockLeft extends PeripheralBlock {
     }
     
     @Override
-    public void entityInside(BlockState state, Level world, BlockPos pos, Entity entity) {
+    public void entityInside(BlockState state, Level world, BlockPos pos, Entity entity, net.minecraft.world.entity.InsideBlockEffectApplier effects, boolean moved) {
         double rpos = (entity.getY() - ((double) pos.getY())) * 16.0;
-        if (!world.isClientSide && rpos >= 1.0 && rpos <= 2.0 && Math.random() < 0.25) {
+        if (!world.isClientSide() && rpos >= 1.0 && rpos <= 2.0 && Math.random() < 0.25) {
             KeyboardBlockEntity tek = KeyboardBlockLeft.getTileEntity(state, world, pos);
             
             if (tek != null)
@@ -109,15 +107,15 @@ public class KeyboardBlockLeft extends PeripheralBlock {
     }
     
     @Override
-    protected @NotNull ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    protected @NotNull InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (stack.getItem() instanceof ItemLinker)
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
 
         KeyboardBlockEntity tek = KeyboardBlockLeft.getTileEntity(state, level, pos);
         if (tek != null)
-            return ItemInteractionResult.sidedSuccess(tek.onRightClick(player, hand).consumesAction());
+            return tek.onRightClick(player, hand);
 
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
     
     @Override
@@ -126,7 +124,7 @@ public class KeyboardBlockLeft extends PeripheralBlock {
     }
     
     @Override
-    public VoxelShape getOcclusionShape(BlockState arg, BlockGetter arg2, BlockPos arg3) {
+    public VoxelShape getOcclusionShape(BlockState arg) {
         return Shapes.empty();
     }
     
@@ -146,9 +144,9 @@ public class KeyboardBlockLeft extends PeripheralBlock {
     }
     
     @Override
-    public void onRemove(BlockState arg, Level arg2, BlockPos arg3, BlockState arg4, boolean bl) {
-        if (!arg2.isClientSide)
+    public void affectNeighborsAfterRemoval(BlockState arg, net.minecraft.server.level.ServerLevel arg2, BlockPos arg3, boolean bl) {
+        if (!arg2.isClientSide())
             remove(arg, arg2, arg3, false, false);
-        super.onRemove(arg, arg2, arg3, arg4, bl);
+        super.affectNeighborsAfterRemoval(arg, arg2, arg3, bl);
     }
 }

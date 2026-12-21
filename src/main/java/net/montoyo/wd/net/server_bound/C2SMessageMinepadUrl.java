@@ -1,5 +1,6 @@
 package net.montoyo.wd.net.server_bound;
 
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -55,7 +56,7 @@ public class C2SMessageMinepadUrl extends Packet {
         if (url.equals("")) {
             tag.remove("PadID");
         } else {
-            tag.putUUID("PadID", id);
+            tag.store("PadID", UUIDUtil.CODEC, id);
             tag.putString("PadURL", url);
         }
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
@@ -74,12 +75,9 @@ public class C2SMessageMinepadUrl extends Packet {
                     ItemStack stack = sender.getItemInHand(value);
                     if (stack.getItem() instanceof ItemMinePad2) {
                         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-                        if (tag.contains("PadID")) {
-                            UUID padId = tag.getUUID("PadID");
-                            if (padId.equals(id)) {
-                                merge(stack);
-                                return;
-                            }
+                        if (tag.read("PadID", UUIDUtil.CODEC).filter(id::equals).isPresent()) {
+                            merge(stack);
+                            return;
                         }
                     }
                 }
@@ -89,7 +87,7 @@ public class C2SMessageMinepadUrl extends Packet {
                     ItemStack stack = sender.getItemInHand(value);
                     if (stack.getItem() instanceof ItemMinePad2) {
                         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-                        if (!tag.contains("PadID")) {
+                        if (tag.read("PadID", UUIDUtil.CODEC).isEmpty()) {
                             merge(stack);
                             return;
                         }

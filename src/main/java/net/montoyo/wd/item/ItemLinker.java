@@ -67,8 +67,8 @@ public class ItemLinker extends Item implements WDItem {
                     target = (IPeripheral) te;
                 }
 
-                Vector3i tePos = new Vector3i(tag.getInt("ScreenX"), tag.getInt("ScreenY"), tag.getInt("ScreenZ"));
-                BlockSide scrSide = BlockSide.values()[tag.getByte("ScreenSide")];
+                Vector3i tePos = new Vector3i(tag.getIntOr("ScreenX", 0), tag.getIntOr("ScreenY", 0), tag.getIntOr("ScreenZ", 0));
+                BlockSide scrSide = BlockSide.values()[tag.getByteOr("ScreenSide", (byte) 0)];
 
                 if (target.connect(context.getLevel(), context.getClickedPos(), state, tePos, scrSide)) {
                     Util.toast(context.getPlayer(), ChatFormatting.AQUA, "linked");

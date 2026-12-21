@@ -6,12 +6,8 @@
     " Q "
   ],
   "key": {
-    "Q": {
-      "item": "minecraft:quartz"
-    },
-    "E": {
-      "item": "webdisplays:craftcomp_extcard"
-    }
+    "Q": "minecraft:quartz",
+    "E": "webdisplays:craftcomp_extcard"
   },
   "result": {
     "id": "webdisplays:craftcomp_upgrade",

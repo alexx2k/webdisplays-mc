@@ -1,7 +1,5 @@
 package net.montoyo.wd.net;
 
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -15,7 +13,7 @@ import net.montoyo.wd.net.server_bound.*;
 /**
  * Network registry for WebDisplays using NeoForge 1.21.1 payload system.
  */
-@EventBusSubscriber(modid = "webdisplays", bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = "webdisplays")
 public class WDNetworkRegistry {
     public static final String NETWORK_VERSION = "2";
 
@@ -111,7 +109,7 @@ public class WDNetworkRegistry {
      * Send a packet to the server (client-side only)
      */
     public static void sendToServer(CustomPacketPayload payload) {
-        PacketDistributor.sendToServer(payload);
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(payload);
     }
 
     /**
@@ -138,7 +136,7 @@ public class WDNetworkRegistry {
      * Send a packet to all players tracking a specific chunk
      */
     public static void sendToTrackingChunk(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos, CustomPacketPayload payload) {
-        PacketDistributor.sendToPlayersTrackingChunk(level, new net.minecraft.world.level.ChunkPos(pos), payload);
+        PacketDistributor.sendToPlayersTrackingChunk(level, net.minecraft.world.level.ChunkPos.containing(pos), payload);
     }
 
     public static void init() {

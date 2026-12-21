@@ -2,9 +2,7 @@ package net.montoyo.wd.controls.builtin;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.montoyo.wd.WebDisplays;
 import net.montoyo.wd.controls.ScreenControl;
@@ -15,7 +13,7 @@ import net.montoyo.wd.utilities.data.BlockSide;
 import java.util.function.Function;
 
 public class TurnOffControl extends ScreenControl {
-	public static final ResourceLocation id = ResourceLocation.parse("webdisplays:deactivate");
+	public static final Identifier id = Identifier.parse("webdisplays:deactivate");
 
 	public static final TurnOffControl INSTANCE = new TurnOffControl();
 
@@ -33,7 +31,6 @@ public class TurnOffControl extends ScreenControl {
 	}
 	
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public void handleClient(BlockPos pos, BlockSide side, ScreenBlockEntity tes, IPayloadContext ctx) {
 		if (side != null) {
 			WebDisplays.PROXY.closeGui(pos, side);

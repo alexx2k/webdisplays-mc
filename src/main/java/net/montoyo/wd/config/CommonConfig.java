@@ -10,7 +10,7 @@ import net.montoyo.wd.config.annoconfg.annotation.value.IntRange;
 import net.montoyo.wd.config.annoconfg.annotation.value.LongRange;
 
 @SuppressWarnings("DefaultAnnotationParam")
-@Config(type = ModConfig.Type.COMMON)
+@Config(type = ModConfig.Type.LOCAL)
 public class CommonConfig {
 	@SuppressWarnings("unused")
 	private static AnnoCFG CFG;

@@ -8,8 +8,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.level.Level;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.montoyo.wd.client.gui.GuiServer;
 import net.montoyo.wd.net.BufferUtils;
 import net.montoyo.wd.utilities.serialization.NameUUIDPair;
@@ -27,7 +25,6 @@ public class ServerData extends GuiData {
         this.owner = owner;
     }
 
-    @OnlyIn(Dist.CLIENT)
     @Override
     public Screen createGui(Screen old, Level world) {
         return new GuiServer(pos, owner);

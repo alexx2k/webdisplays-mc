@@ -1,6 +1,5 @@
 package net.montoyo.wd.registry;
 
-import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
@@ -19,39 +18,39 @@ public class ItemRegistry {
         ITEMS.register(bus);
     }
 
-    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, "webdisplays");
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("webdisplays");
 
     protected static final DeferredHolder<Item, Item>[] COMP_CRAFT_ITEMS = new DeferredHolder[CraftComponent.values().length];
     protected static final DeferredHolder<Item, Item>[] UPGRADE_ITEMS = new DeferredHolder[DefaultUpgrade.values().length];
 
-    public static final DeferredHolder<Item, Item> CONFIGURATOR = ITEMS.register("screencfg", () -> new ItemScreenConfigurator(new Item.Properties()));
-    public static final DeferredHolder<Item, Item> OWNERSHIP_THEIF = ITEMS.register("ownerthief", () -> new ItemOwnershipThief(new Item.Properties()));
-    public static final DeferredHolder<Item, Item> LINKER = ITEMS.register("linker", () -> new ItemLinker(new Item.Properties()));
-    public static final DeferredHolder<Item, Item> MINEPAD = ITEMS.register("minepad", () -> new ItemMinePad2(new Item.Properties(), false));
-    public static final DeferredHolder<Item, Item> MINEPAD2 = ITEMS.register("minepad2", () -> new ItemMinePad2(new Item.Properties(), true));
-    public static final DeferredHolder<Item, Item> LASER_POINTER = ITEMS.register("laserpointer", () -> new ItemLaserPointer(new Item.Properties()));
+    public static final DeferredHolder<Item, Item> CONFIGURATOR = ITEMS.registerItem("screencfg", props -> new ItemScreenConfigurator(props));
+    public static final DeferredHolder<Item, Item> OWNERSHIP_THEIF = ITEMS.registerItem("ownerthief", props -> new ItemOwnershipThief(props));
+    public static final DeferredHolder<Item, Item> LINKER = ITEMS.registerItem("linker", props -> new ItemLinker(props));
+    public static final DeferredHolder<Item, Item> MINEPAD = ITEMS.registerItem("minepad", props -> new ItemMinePad2(props, false));
+    public static final DeferredHolder<Item, Item> MINEPAD2 = ITEMS.registerItem("minepad2", props -> new ItemMinePad2(props, true));
+    public static final DeferredHolder<Item, Item> LASER_POINTER = ITEMS.registerItem("laserpointer", props -> new ItemLaserPointer(props));
 
     static {
         DefaultUpgrade[] defaultUpgrades = DefaultUpgrade.values();
         for (int i = 0; i < defaultUpgrades.length; i++) {
             DefaultUpgrade upgrade = defaultUpgrades[i];
-            UPGRADE_ITEMS[i] = ITEMS.register("upgrade_" + upgrade.name().toLowerCase(Locale.ROOT), () -> new ItemUpgrade(upgrade));
+            UPGRADE_ITEMS[i] = ITEMS.registerItem("upgrade_" + upgrade.name().toLowerCase(Locale.ROOT), props -> new ItemUpgrade(upgrade, props));
         }
 
         CraftComponent[] components = CraftComponent.values();
         for (int i = 0; i < components.length; i++) {
             CraftComponent cc = components[i];
-            COMP_CRAFT_ITEMS[i] = ITEMS.register("craftcomp_" + cc.name().toLowerCase(Locale.ROOT), () -> new ItemCraftComponent(new Item.Properties()));
+            COMP_CRAFT_ITEMS[i] = ITEMS.registerItem("craftcomp_" + cc.name().toLowerCase(Locale.ROOT), props -> new ItemCraftComponent(props));
         }
     }
 
-    public static final DeferredHolder<Item, Item> SCREEN = ITEMS.register("screen", () -> new BlockItem(BlockRegistry.SCREEN_BLOCk.get(), new Item.Properties()));
-    public static final DeferredHolder<Item, Item> SCREEN_THIN = ITEMS.register("screen_thin", () -> new BlockItem(BlockRegistry.SCREEN_THIN_BLOCK.get(), new Item.Properties()));
+    public static final DeferredHolder<Item, Item> SCREEN = ITEMS.registerItem("screen", props -> new BlockItem(BlockRegistry.SCREEN_BLOCk.get(), props.useBlockDescriptionPrefix()));
+    public static final DeferredHolder<Item, Item> SCREEN_THIN = ITEMS.registerItem("screen_thin", props -> new BlockItem(BlockRegistry.SCREEN_THIN_BLOCK.get(), props.useBlockDescriptionPrefix()));
 
-    public static final DeferredHolder<Item, Item> KEYBOARD = ITEMS.register("keyboard", () -> new KeyboardItem(BlockRegistry.KEYBOARD_BLOCK.get(), new Item.Properties()));
-    public static final DeferredHolder<Item, Item> REDSTONE_CONTROLLER = ITEMS.register("redctrl", () -> new BlockItem(BlockRegistry.REDSTONE_CONTROL_BLOCK.get(), new Item.Properties()));
-    public static final DeferredHolder<Item, Item> REMOTE_CONTROLLER = ITEMS.register("rctrl", () -> new BlockItem(BlockRegistry.REMOTE_CONTROLLER_BLOCK.get(), new Item.Properties()));
-    public static final DeferredHolder<Item, Item> SERVER = ITEMS.register("server", () -> new BlockItem(BlockRegistry.SERVER_BLOCK.get(), new Item.Properties()));
+    public static final DeferredHolder<Item, Item> KEYBOARD = ITEMS.registerItem("keyboard", props -> new KeyboardItem(BlockRegistry.KEYBOARD_BLOCK.get(), props.useBlockDescriptionPrefix()));
+    public static final DeferredHolder<Item, Item> REDSTONE_CONTROLLER = ITEMS.registerItem("redctrl", props -> new BlockItem(BlockRegistry.REDSTONE_CONTROL_BLOCK.get(), props.useBlockDescriptionPrefix()));
+    public static final DeferredHolder<Item, Item> REMOTE_CONTROLLER = ITEMS.registerItem("rctrl", props -> new BlockItem(BlockRegistry.REMOTE_CONTROLLER_BLOCK.get(), props.useBlockDescriptionPrefix()));
+    public static final DeferredHolder<Item, Item> SERVER = ITEMS.registerItem("server", props -> new BlockItem(BlockRegistry.SERVER_BLOCK.get(), props.useBlockDescriptionPrefix()));
 
     public static DeferredHolder<Item, Item> getComputerCraftItem(int index) {
         return COMP_CRAFT_ITEMS[index];

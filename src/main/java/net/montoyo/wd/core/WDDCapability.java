@@ -6,7 +6,6 @@ package net.montoyo.wd.core;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -22,7 +21,7 @@ public class WDDCapability implements IWDDCapability {
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
             DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, "webdisplays");
 
-    public static final Codec<WDDCapability> CODEC = RecordCodecBuilder.create(instance ->
+    public static final com.mojang.serialization.MapCodec<WDDCapability> CODEC = RecordCodecBuilder.mapCodec(instance ->
             instance.group(
                     Codec.BOOL.fieldOf("firstRun").forGetter(cap -> cap.firstRun)
             ).apply(instance, WDDCapability::new)

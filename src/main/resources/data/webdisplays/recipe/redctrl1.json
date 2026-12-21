@@ -6,15 +6,9 @@
     "BBB"
   ],
   "key": {
-    "R": {
-      "item": "minecraft:redstone"
-    },
-    "P": {
-      "item": "webdisplays:craftcomp_peripheral"
-    },
-    "B": {
-      "item": "minecraft:oak_button"
-    }
+    "R": "minecraft:redstone",
+    "P": "webdisplays:craftcomp_peripheral",
+    "B": "minecraft:oak_button"
   },
   "result": {
     "id": "webdisplays:redctrl",

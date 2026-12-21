@@ -1,6 +1,6 @@
 {
   "display": {
-    "icon": { "item": "webdisplays:minepad" },
+    "icon": { "id": "webdisplays:minepad" },
     "title": { "translate": "advancements.webdisplays.padbreak.title" },
     "description": { "translate": "advancements.webdisplays.padbreak.description" },
     "frame": "task"

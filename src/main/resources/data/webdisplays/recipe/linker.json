@@ -6,18 +6,10 @@
     "EB "
   ],
   "key": {
-    "R": {
-      "item": "minecraft:redstone"
-    },
-    "S": {
-      "item": "minecraft:stick"
-    },
-    "E": {
-      "item": "minecraft:ender_pearl"
-    },
-    "B": {
-      "item": "minecraft:stone_button"
-    }
+    "R": "minecraft:redstone",
+    "S": "minecraft:stick",
+    "E": "minecraft:ender_pearl",
+    "B": "minecraft:stone_button"
   },
   "result": {
     "id": "webdisplays:linker",

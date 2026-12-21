@@ -1,7 +1,7 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    { "item": "webdisplays:screen" }
+    "webdisplays:screen"
   ],
   "result": {
     "id": "webdisplays:screen_thin",

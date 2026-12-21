@@ -4,7 +4,6 @@
 
 package net.montoyo.wd.core;
 
-import java.util.List;
 import java.util.Map;
 
 // TODO: bring this back when SSR is implemented

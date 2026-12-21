@@ -4,11 +4,10 @@
 
 package net.montoyo.wd;
 
-import com.cinemamod.mcef.MCEF;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -39,7 +38,6 @@ public class SharedProxy {
     }
 
     public void init() {
-        MCEF.scheduleForInit((cef) -> onCefInit());
     }
 
     public void postInit() {
@@ -105,7 +103,7 @@ public class SharedProxy {
     }
 
     @Nonnull
-    public HasAdvancement hasClientPlayerAdvancement(@Nonnull ResourceLocation rl) {
+    public HasAdvancement hasClientPlayerAdvancement(@Nonnull Identifier rl) {
         return HasAdvancement.DONT_KNOW;
     }
 

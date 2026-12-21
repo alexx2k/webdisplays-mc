@@ -4,17 +4,19 @@
 
 package net.montoyo.wd.client.gui;
 
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.montoyo.wd.client.gui.controls.Container;
@@ -27,7 +29,6 @@ import net.montoyo.wd.net.WDNetworkRegistry;
 import net.montoyo.wd.net.server_bound.C2SMessageACQuery;
 import net.montoyo.wd.utilities.*;
 import net.montoyo.wd.utilities.data.Bounds;
-import net.montoyo.wd.utilities.math.Vector3i;
 import net.montoyo.wd.utilities.data.BlockSide;
 import net.montoyo.wd.utilities.serialization.NameUUIDPair;
 
@@ -116,11 +117,47 @@ public abstract class WDScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics poseStack, int mouseX, int mouseY, float ptt) {
-        if(defaultBackground)
-            renderBackground(poseStack, mouseX, mouseY, ptt);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        render(graphics, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
+    }
 
-        RenderSystem.setShaderColor(1.f, 1.f, 1.f, 1.f);
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return mouseClicked(event.x(), event.y(), event.button());
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        return mouseReleased(event.x(), event.y(), event.button());
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        return mouseDragged(event.x(), event.y(), event.button(), dx, dy);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return keyPressed(event.key(), event.keycode(), event.modifiers()) || super.keyPressed(event);
+    }
+
+    @Override
+    public boolean keyReleased(KeyEvent event) {
+        return keyReleased(event.key(), event.keycode(), event.modifiers()) || super.keyReleased(event);
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        boolean handled = false;
+        for (char c : Character.toChars(event.codepoint()))
+            handled |= charTyped(c, 0);
+        return handled;
+    }
+
+    public void render(GuiGraphicsExtractor poseStack, int mouseX, int mouseY, float ptt) {
+        if(defaultBackground)
+            extractBackground(poseStack);
+
 
         for(Control ctrl: controls)
             ctrl.draw(poseStack, mouseX, mouseY, ptt);
@@ -129,7 +166,6 @@ public abstract class WDScreen extends Screen {
             ctrl.postDraw(poseStack, mouseX, mouseY, ptt);
     }
     
-    @Override
     public boolean charTyped(char codePoint, int modifiers) {
         boolean typed = false;
 
@@ -139,7 +175,6 @@ public abstract class WDScreen extends Screen {
         return typed;
     }
 
-    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         boolean clicked = false;
 
@@ -162,7 +197,6 @@ public abstract class WDScreen extends Screen {
         return clicked;
     }
 
-    @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         boolean mouseReleased = false;
 
@@ -172,12 +206,11 @@ public abstract class WDScreen extends Screen {
         return mouseReleased;
     }
 
-    @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         boolean dragged = false;
 
         for(Control ctrl: controls)
-            dragged = dragged || ctrl.mouseClickMove(mouseX, mouseY, button, dragX, dragX);
+            dragged = dragged || ctrl.mouseClickMove(mouseX, mouseY, button, dragX, dragY);
 
         return dragged;
     }
@@ -200,6 +233,7 @@ public abstract class WDScreen extends Screen {
 
 //        Minecraft.getInstance().keyboardHandler.setSendRepeatsToGui(false);
         CURRENT_SCREEN = null;
+        super.onClose();
     }
 
     @Override
@@ -222,28 +256,22 @@ public abstract class WDScreen extends Screen {
         super.mouseMoved(mouseX, mouseY);
     }
 
-    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         boolean down = false;
 
         for (Control ctrl : controls)
             down = down || ctrl.keyDown(keyCode, scanCode, modifiers);
 
-        if (this instanceof GuiKeyboard) {
-            return down;
-        } else {
-            return new GuiServer(new Vector3i(), new NameUUIDPair()).keyPressed(keyCode, scanCode, modifiers);
-        }
+        return down;
     }
 
-    @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
         boolean up = false;
 
         for(Control ctrl : controls)
             up = up || ctrl.keyUp(keyCode, scanCode, modifiers);
 
-        return up || super.keyReleased(keyCode, scanCode, modifiers);
+        return up;
     }
 
     public Object actionPerformed(Event ev) {
@@ -281,7 +309,7 @@ public abstract class WDScreen extends Screen {
     protected void addLoadCustomVariables(Map<String, Double> vars) {
     }
 
-    public void loadFrom(ResourceLocation resLoc) {
+    public void loadFrom(Identifier resLoc) {
         try {
             JsonObject root = GuiLoader.getJson(resLoc);
 
@@ -339,12 +367,12 @@ public abstract class WDScreen extends Screen {
     }
 
     @Override
-    public void resize(Minecraft minecraft, int width, int height) {
+    public void resize(int width, int height) {
         for(Control ctrl : controls)
             ctrl.destroy();
 
         controls.clear();
-        super.resize(minecraft, width, height);
+        super.resize(width, height);
     }
 
     protected void requestAutocomplete(String beginning, boolean matchExact) {
@@ -380,12 +408,12 @@ public abstract class WDScreen extends Screen {
         }
     }
 
-    public void drawItemStackTooltip(GuiGraphics poseStack, ItemStack is, int x, int y) {
-        poseStack.renderTooltip(Minecraft.getInstance().font, is, x, y); //Since it's protected...
+    public void drawItemStackTooltip(GuiGraphicsExtractor poseStack, ItemStack is, int x, int y) {
+        poseStack.setTooltipForNextFrame(Minecraft.getInstance().font, is, x, y); //Since it's protected...
     }
 
-    public void drawTooltip(GuiGraphics poseStack, List<String> lines, int x, int y) {
-        poseStack.renderTooltip(Minecraft.getInstance().font, lines.stream().map(a -> FormattedCharSequence.forward(a, Style.EMPTY)).collect(Collectors.toList()), x, y); //This is also protected...
+    public void drawTooltip(GuiGraphicsExtractor poseStack, List<String> lines, int x, int y) {
+        poseStack.setTooltipForNextFrame(Minecraft.getInstance().font, lines.stream().map(a -> FormattedCharSequence.forward(a, Style.EMPTY)).collect(Collectors.toList()), x, y); //This is also protected...
     }
 
     public void requirePostDraw(Control ctrl) {

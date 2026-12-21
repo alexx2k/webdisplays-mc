@@ -4,12 +4,8 @@
     "PG"
   ],
   "key": {
-    "G": {
-      "item": "minecraft:green_dye"
-    },
-    "P": {
-      "item": "webdisplays:craftcomp_peripheral"
-    }
+    "G": "minecraft:green_dye",
+    "P": "webdisplays:craftcomp_peripheral"
   },
   "result": {
     "id": "webdisplays:server",

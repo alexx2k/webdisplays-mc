@@ -4,16 +4,12 @@
 
 package net.montoyo.wd.client.gui.controls;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.montoyo.wd.client.gui.loading.JsonOWrapper;
 import net.montoyo.wd.utilities.data.Bounds;
 
-import java.util.Arrays;
 
 public class ControlGroup extends Container {
 
@@ -95,78 +91,20 @@ public class ControlGroup extends Container {
     }
 
     @Override
-    public void draw(GuiGraphics poseStack, int mouseX, int mouseY, float ptt) {
+    public void draw(GuiGraphicsExtractor poseStack, int mouseX, int mouseY, float ptt) {
         super.draw(poseStack, mouseX, mouseY, ptt);
 
         if(visible) {
-            poseStack.pose().pushPose();
-            float[] sdrCol = Arrays.copyOf(RenderSystem.getShaderColor(), 4);
-            RenderSystem.setShaderColor(0.5f, 0.5f, 0.5f, 1.f);
-            RenderSystem.enableBlend();
-            RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-
-            float x1 = x;
-            float y1 = y;
-            float x2 = (x + width);
-            float y2 = (y + height);
-            float bp = 4.0f;
-            float lw = labelW;
-
-            x1 += bp;
-            y1 += bp;
-            x2 -= bp;
-            y2 -= bp;
-            lw += 12.0f;
-
-            RenderSystem.setShader(GameRenderer::getPositionShader);
-            BufferBuilder vBuffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-
-            //Top edge (y = y1)
-            if(labelW == 0) {
-                vBuffer.addVertex(x1, y1 + 1.0f, 0.0f);
-                vBuffer.addVertex(x2, y1 + 1.0f, 0.0f);
-                vBuffer.addVertex(x2, y1, 0.0f);
-                vBuffer.addVertex(x1, y1, 0.0f);
-            } else {
-                //Left
-                vBuffer.addVertex(x1, y1 + 1.0f, 0.0f);
-                vBuffer.addVertex(x1 + 8.0f, y1 + 1.0f, 0.0f);
-                vBuffer.addVertex(x1 + 8.0f, y1, 0.0f);
-                vBuffer.addVertex(x1, y1, 0.0f);
-
-                //Right
-                vBuffer.addVertex(x1 + lw, y1 + 1.0f, 0.0f);
-                vBuffer.addVertex(x2, y1 + 1.0f, 0.0f);
-                vBuffer.addVertex(x2, y1, 0.0f);
-                vBuffer.addVertex(x1 + lw, y1, 0.0f);
-            }
-
-            //Bottom edge (y = y2)
-            vBuffer.addVertex(x1, y2, 0.0f);
-            vBuffer.addVertex(x2, y2, 0.0f);
-            vBuffer.addVertex(x2, y2 - 1.0f, 0.0f);
-            vBuffer.addVertex(x1, y2 - 1.0f, 0.0f);
-
-            //Left edge (x = x1)
-            vBuffer.addVertex(x1, y2, 0.0f);
-            vBuffer.addVertex(x1 + 1.0f, y2, 0.0f);
-            vBuffer.addVertex(x1 + 1.0f, y1, 0.0f);
-            vBuffer.addVertex(x1, y1, 0.0f);
-
-            //Right edge (x = x2)
-            vBuffer.addVertex(x2 - 1.0f, y2, 0.0f);
-            vBuffer.addVertex(x2, y2, 0.0f);
-            vBuffer.addVertex(x2, y1, 0.0f);
-            vBuffer.addVertex(x2 - 1.0f, y1, 0.0f);
-            BufferUploader.drawWithShader(vBuffer.buildOrThrow());
-
-            RenderSystem.setShaderColor(sdrCol[0], sdrCol[1], sdrCol[2], sdrCol[3]);
-
-            RenderSystem.disableBlend();
-            poseStack.pose().popPose();
-
+            int bp = 4;
+            int left = x + bp, right = x + width - bp, top = y + bp, bottom = y + height - bp;
+            int color = 0xFF808080;
+            poseStack.horizontalLine(left, left + 6, top, color);
+            poseStack.horizontalLine(left + (labelW == 0 ? 6 : labelW + 14), right, top, color);
+            poseStack.horizontalLine(left, right, bottom, color);
+            poseStack.verticalLine(left, top, bottom, color);
+            poseStack.verticalLine(right, top, bottom, color);
             if(labelW != 0)
-                poseStack.drawString(Minecraft.getInstance().font, label, x + 10 + ((int) bp), y, labelColor, labelShadowed);
+                poseStack.text(Minecraft.getInstance().font, label, x + 10 + ((int) bp), y, labelColor, labelShadowed);
         }
     }
 

@@ -4,18 +4,14 @@
 
 package net.montoyo.wd.client.gui.controls;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.gui.GuiGraphics;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.montoyo.wd.client.gui.loading.JsonOWrapper;
-import org.cef.browser.CefBrowserOsr;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 
-import static java.awt.event.KeyEvent.VK_ENTER;
-import static org.lwjgl.glfw.GLFW.*;
 
 public class TextField extends Control {
 
@@ -113,63 +109,43 @@ public class TextField extends Control {
         setFocused(false);
     }
     
-    // TODO: make this public static in CefBrowserOSR
-    private long mapScanCode(int key, char c) {
-        if (key == GLFW_KEY_LEFT_CONTROL || key == GLFW_KEY_RIGHT_CONTROL) return 29;
-        return switch (key) {
-            case GLFW_KEY_DELETE -> 83;
-            case GLFW_KEY_LEFT -> 75;
-            case GLFW_KEY_DOWN -> 80;
-            case GLFW_KEY_UP -> 72;
-            case GLFW_KEY_RIGHT -> 77;
-            case GLFW_KEY_PAGE_DOWN -> 81;
-            case GLFW_KEY_PAGE_UP -> 73;
-            case GLFW_KEY_END -> 79;
-            case GLFW_KEY_HOME -> 71;
-            case VK_ENTER, GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> 28;
-            default -> GLFW.glfwGetKeyScancode(key);
-        };
-    }
-    
     @Override
-    public boolean keyDown(int key, int scanCode, int modifiers) {
-        return field.keyPressed(key, scanCode, modifiers);
+    public boolean keyDown(int key, int keycode, int modifiers) {
+        if (!enabled || !field.isFocused()) return false;
+        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
+            parent.actionPerformed(new EnterPressedEvent(this));
+            return true;
+        }
+        if (key == InputConstants.KEY_TAB) {
+            parent.actionPerformed(new TabPressedEvent(this));
+            return true;
+        }
+        String old = field.getValue();
+        boolean handled = field.keyPressed(new net.minecraft.client.input.KeyEvent(key, keycode, modifiers, false));
+        notifyIfChanged(old);
+        return handled;
     }
-    
-    @Override
-    public boolean keyUp(int key, int scanCode, int modifiers) {
-        return field.keyReleased(key, scanCode, modifiers);
-    }
-    
+
     @Override
     public boolean keyTyped(int keyCode, int modifier) {
-        if(keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)
-            parent.actionPerformed(new EnterPressedEvent(this));
-        else if(keyCode == GLFW.GLFW_KEY_TAB)
-            parent.actionPerformed(new TabPressedEvent(this));
-        else {
-            String old;
-            if(enabled && field.isFocused())
-                old = field.getValue();
-            else
-                old = null;
-
-            if(enabled && field.isFocused() && !field.getValue().equals(old)) {
-                for(TextChangeListener tcl : listeners)
-                    tcl.onTextChange(this, old, field.getValue());
-
-                parent.actionPerformed(new TextChangedEvent(this, old));
-            }
-            
-            return field.charTyped((char) keyCode, modifier);
-        }
-
-        return false;
+        if (!enabled || !field.isFocused()) return false;
+        String old = field.getValue();
+        boolean handled = field.charTyped(new net.minecraft.client.input.CharacterEvent(keyCode));
+        notifyIfChanged(old);
+        return handled;
     }
-    
+
+    private void notifyIfChanged(String old) {
+        if (!field.getValue().equals(old)) {
+            for (TextChangeListener listener : listeners)
+                listener.onTextChange(this, old, field.getValue());
+            parent.actionPerformed(new TextChangedEvent(this, old));
+        }
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int mouseButton) {
-        if (field.mouseClicked(mouseX, mouseY, mouseButton)) {
+        if (field.mouseClicked(mouseEvent(mouseX, mouseY, mouseButton), false)) {
             setFocused(true);
             return true;
         }
@@ -183,12 +159,12 @@ public class TextField extends Control {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int state) {
-        return field.mouseReleased(mouseX, mouseY, state);
+        return field.mouseReleased(mouseEvent(mouseX, mouseY, state));
     }
     
     @Override
     public boolean mouseClickMove(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        return field.mouseClicked(mouseX, mouseY, 0);
+        return field.mouseClicked(mouseEvent(mouseX, mouseY, com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT), false);
     }
     
     @Override
@@ -203,8 +179,8 @@ public class TextField extends Control {
     }
     
     @Override
-    public void draw(GuiGraphics poseStack, int mouseX, int mouseY, float ptt) {
-        field.render(poseStack, mouseX, mouseY, ptt);
+    public void draw(GuiGraphicsExtractor poseStack, int mouseX, int mouseY, float ptt) {
+        field.extractRenderState(poseStack);
     }
 
     public void setText(String text) {

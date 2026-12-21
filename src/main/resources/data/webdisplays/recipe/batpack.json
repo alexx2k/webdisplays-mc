@@ -4,9 +4,7 @@
     "BBB"
   ],
   "key": {
-    "B": {
-      "item": "webdisplays:craftcomp_batcell"
-    }
+    "B": "webdisplays:craftcomp_batcell"
   },
   "result": {
     "id": "webdisplays:craftcomp_batpack",

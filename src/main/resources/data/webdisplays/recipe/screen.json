@@ -6,21 +6,11 @@
     "LLL"
   ],
   "key": {
-    "P": {
-      "item": "minecraft:glass_pane"
-    },
-    "R": {
-      "item": "minecraft:red_dye"
-    },
-    "G": {
-      "item": "minecraft:green_dye"
-    },
-    "B": {
-      "item": "minecraft:blue_dye"
-    },
-    "L": {
-      "item": "webdisplays:craftcomp_backlight"
-    }
+    "P": "minecraft:glass_pane",
+    "R": "minecraft:red_dye",
+    "G": "minecraft:green_dye",
+    "B": "minecraft:blue_dye",
+    "L": "webdisplays:craftcomp_backlight"
   },
   "result": {
     "id": "webdisplays:screen",

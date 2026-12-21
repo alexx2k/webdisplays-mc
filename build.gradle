@@ -3,7 +3,7 @@ plugins {
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
-    id 'net.neoforged.gradle.userdev' version '7.0.170'
+    id 'net.neoforged.moddev' version '2.0.151'
 }
 
 version = mod_version
@@ -13,68 +13,58 @@ base {
     archivesName = mod_id
 }
 
-// Minecraft 1.21.1 requires Java 21
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
-// Access transformer for accessing private Minecraft fields/methods
-minecraft.accessTransformers.file rootProject.file('src/main/resources/META-INF/accesstransformer.cfg')
-
-runs {
-    configureEach {
-        systemProperty 'forge.logging.markers', 'REGISTRIES'
-        // info-level avoids ~300+ MB of OpenGL GlDebug spam per session in logs/latest.log.
-        // Our own debug logging is gated on webdisplays.debug / webdisplays.audiodiag and uses
-        // INFO-level explicitly, so reducing forge console level doesn't hide WD diagnostics.
-        // To opt back in to forge's debug output, override at the CLI: gradlew runClient -Dforge.logging.console.level=debug
-        systemProperty 'forge.logging.console.level', System.getProperty('forge.logging.console.level', 'info')
-        // Forward our DEBUG / DIAG / AUDIODIAG flags from gradle to the spawned Minecraft JVM.
-        // Enable with: gradlew runClient -Dwebdisplays.debug=true -Dwebdisplays.diag=true -Dwebdisplays.audiodiag=true
-        systemProperty 'webdisplays.debug', System.getProperty('webdisplays.debug', 'false')
-        systemProperty 'webdisplays.diag', System.getProperty('webdisplays.diag', 'false')
-        systemProperty 'webdisplays.audiodiag', System.getProperty('webdisplays.audiodiag', 'false')
-        modSource project.sourceSets.main
+neoForge {
+    version = project.neo_version
+    mods {
+        "${mod_id}" { sourceSet sourceSets.main }
     }
-
-    client {
-        systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
-    }
-
-    server {
-        systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
-        argument '--nogui'
-    }
-
-    data {
-        arguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+    runs {
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+            ['debug', 'diag', 'audiodiag'].each { flag ->
+                systemProperty "webdisplays.$flag", System.getProperty("webdisplays.$flag", 'false')
+            }
+        }
+        client { client() }
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = file('build/gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'webdisplays.gameTests', 'true'
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        data {
+            clientData()
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
     }
 }
 
-// Include generated resources
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-configurations {
-    runtimeClasspath.extendsFrom localRuntime
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
 }
 
-repositories {
-    mavenLocal()
-    maven {
-        name = "Keksuccino MCEF"
-        url = "https://keksuccino.github.io/maven/"
+// Rinku's development demo loads GUI classes, so keep it off the server classpath.
+configurations {
+    rinkuClient {
+        canBeConsumed = false
+        canBeResolved = true
     }
-    maven {
-        name = "cursemaven"
-        url = "https://www.cursemaven.com"
-    }
+    compileOnly.extendsFrom rinkuClient
 }
 
 dependencies {
-    // NeoForge
-    implementation "net.neoforged:neoforge:${neo_version}"
-
-    // MCEF (Keksuccino's fork — CinemaMod downstream with render-thread + NeoForge fixes)
-    // Same Chromium 116.0.5845.190 as upstream; preserves com.cinemamod.mcef.* packages and modId.
-    implementation "de.keksuccino:mcef-neoforge:${mcef_version}"
+    rinkuClient "maven.modrinth:rinku:${rinku_version}"
 }
 
 // Process resources - replace placeholders in neoforge.mods.toml
@@ -83,8 +73,6 @@ tasks.withType(ProcessResources).configureEach {
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
             neo_version            : neo_version,
-            neo_version_range      : neo_version_range,
-            loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,
@@ -123,4 +111,8 @@ idea {
         downloadSources = true
         downloadJavadoc = true
     }
+}
+
+tasks.named('runClient', JavaExec) {
+    classpath(configurations.rinkuClient)
 }

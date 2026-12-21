@@ -4,12 +4,13 @@
 
 package net.montoyo.wd.client.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.montoyo.wd.WebDisplays;
 import net.montoyo.wd.client.gui.controls.*;
@@ -25,7 +26,6 @@ import net.montoyo.wd.utilities.math.Vector2i;
 import net.montoyo.wd.utilities.data.BlockSide;
 import net.montoyo.wd.utilities.data.Rotation;
 import net.montoyo.wd.utilities.serialization.NameUUIDPair;
-import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -152,7 +152,7 @@ public class GuiScreenConfig extends WDScreen {
     @Override
     public void init() {
         super.init();
-        loadFrom(ResourceLocation.fromNamespaceAndPath("webdisplays", "gui/screencfg.json"));
+        loadFrom(Identifier.fromNamespaceAndPath("webdisplays", "gui/screencfg.json"));
 
         friendBoxes = new CheckBox[] { boxFResolution, boxFUpgrades, boxFOthers, boxFFriends, boxFClick, boxFSetUrl };
         boxFResolution.setUserdata(ScreenRights.MODIFY_SCREEN);
@@ -199,7 +199,7 @@ public class GuiScreenConfig extends WDScreen {
         updateMyRights();
         updateRotationStr();
 
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI( WebDisplays.INSTANCE.soundScreenCfg, 1.0f, 1.0f));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(WebDisplays.INSTANCE.soundScreenCfg), 1.0f, 1.0f));
     }
 
     private void updateRotationStr() {
@@ -567,8 +567,8 @@ public class GuiScreenConfig extends WDScreen {
     // reason: allow closing the UI, lol
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            Minecraft.getInstance().setScreen(null);
+        if (keyCode == InputConstants.KEY_ESCAPE) {
+            Minecraft.getInstance().gui.setScreen(null);
             return true;
         }
 
@@ -605,8 +605,8 @@ public class GuiScreenConfig extends WDScreen {
      */
     private String getMasterDisplayName(UUID masterUUID) {
         // Check if it's the local player
-        if (minecraft.player != null && minecraft.player.getGameProfile().getId().equals(masterUUID)) {
-            return minecraft.player.getGameProfile().getName() + " (You)";
+        if (minecraft.player != null && minecraft.player.getGameProfile().id().equals(masterUUID)) {
+            return minecraft.player.getGameProfile().name() + " (You)";
         }
         // Check if it's the owner
         if (owner != null && owner.uuid.equals(masterUUID)) {

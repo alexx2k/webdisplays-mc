@@ -4,9 +4,9 @@
 
 package net.montoyo.wd.entity;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -25,14 +25,14 @@ public class ServerBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    protected void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
         owner = Util.readOwnerFromNBT(tag);
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
         Util.writeOwnerToNBT(tag, owner);
     }
 
@@ -42,7 +42,7 @@ public class ServerBlockEntity extends BlockEntity {
     }
 
     public void onPlayerRightClick(Player ply) {
-        if (level.isClientSide)
+        if (level.isClientSide())
             return;
 
         if (WebDisplays.INSTANCE.miniservPort == 0)

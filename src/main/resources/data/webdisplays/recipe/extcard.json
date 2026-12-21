@@ -5,24 +5,12 @@
     "IGD"
   ],
   "key": {
-    "C": {
-      "item": "minecraft:comparator"
-    },
-    "T": {
-      "item": "minecraft:redstone_torch"
-    },
-    "R": {
-      "item": "minecraft:repeater"
-    },
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
-    "G": {
-      "item": "minecraft:gold_ingot"
-    },
-    "D": {
-      "item": "minecraft:redstone"
-    }
+    "C": "minecraft:comparator",
+    "T": "minecraft:redstone_torch",
+    "R": "minecraft:repeater",
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:gold_ingot",
+    "D": "minecraft:redstone"
   },
   "result": {
     "id": "webdisplays:craftcomp_extcard",

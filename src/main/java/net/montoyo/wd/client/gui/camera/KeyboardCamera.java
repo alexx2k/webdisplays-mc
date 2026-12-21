@@ -111,11 +111,11 @@ public class KeyboardCamera {
 
             float scl = Math.max(scr.size.x, scr.size.y);
 
-            double mx = Minecraft.getInstance().mouseHandler.xpos();
-            mx /= Minecraft.getInstance().getWindow().getWidth();
+            double mx = Minecraft.getInstance().mouseHandler.getScaledXPos(Minecraft.getInstance().getWindow());
+            mx /= Minecraft.getInstance().getWindow().getGuiScaledWidth();
 
-            double my = Minecraft.getInstance().mouseHandler.ypos();
-            my /= Minecraft.getInstance().getWindow().getHeight();
+            double my = Minecraft.getInstance().mouseHandler.getScaledYPos(Minecraft.getInstance().getWindow());
+            my /= Minecraft.getInstance().getWindow().getGuiScaledHeight();
 
             Vec2 v2 = new Vec2((float) mx, (float) my).add(-0.5f);
 
@@ -182,7 +182,7 @@ public class KeyboardCamera {
         if (xCrd == -1) return;
         if (yCrd == -1) return;
 
-        float[] angle = getAngle(event.getCamera().getEntity(), event.getPartialTick());
+        float[] angle = getAngle(event.getCamera().entity(), event.getPartialTick());
 
         if (Float.isNaN(angle[0])) return;
 
@@ -230,7 +230,7 @@ public class KeyboardCamera {
                 return;
             }
 
-            if (!(Minecraft.getInstance().screen instanceof GuiKeyboard)) {
+            if (!(Minecraft.getInstance().gui.screen() instanceof GuiKeyboard)) {
                 tes = null;
                 side = null;
                 return;

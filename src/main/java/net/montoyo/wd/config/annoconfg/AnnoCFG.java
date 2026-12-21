@@ -10,7 +10,6 @@ import net.montoyo.wd.config.annoconfg.annotation.value.Default;
 import net.montoyo.wd.config.annoconfg.annotation.value.DoubleRange;
 import net.montoyo.wd.config.annoconfg.annotation.value.IntRange;
 import net.montoyo.wd.config.annoconfg.annotation.value.LongRange;
-import net.montoyo.wd.config.annoconfg.handle.UnsafeHandle;
 import net.montoyo.wd.config.annoconfg.util.EnumType;
 import net.montoyo.wd.utilities.Log;
 
@@ -54,9 +53,9 @@ public class AnnoCFG {
 			String pth = configDescriptor.path();
 			if (!pth.isEmpty()) pth = pth + "/";
 			switch (configDescriptor.type()) {
-				case SERVER -> create(ModConfig.Type.SERVER, pth + ModLoadingContext.get().getActiveNamespace() + "_server.toml");
+				case SYNCED -> create(ModConfig.Type.SYNCED, pth + ModLoadingContext.get().getActiveNamespace() + "_server.toml");
 				case CLIENT -> create(ModConfig.Type.CLIENT, pth + ModLoadingContext.get().getActiveNamespace() + "_client.toml");
-				case COMMON -> create(ModConfig.Type.COMMON, pth + ModLoadingContext.get().getActiveNamespace() + "_common.toml");
+				case LOCAL -> create(ModConfig.Type.LOCAL, pth + ModLoadingContext.get().getActiveNamespace() + "_common.toml");
 				default -> throw new RuntimeException("wat");
 			}
 		}
@@ -165,21 +164,7 @@ public class AnnoCFG {
 					throw new RuntimeException("A null pointer occurred on " + field.getName() + inf, npe);
 				}
 
-				Object o;
-				try {
-					// without this line, this system freaks out due to using theUnsafe
-					//noinspection UnusedAssignment
-					o = field.get(null);
-				} catch (Throwable ignored) {
-				}
-				UnsafeHandle handle = new UnsafeHandle(field);
-				o = handle.get();
-				handle.set(o);
-
-				//noinspection FunctionalExpressionCanBeFolded
-				handles.put(dir + "." + nameStr, new ConfigEntry(
-						handle, value::get
-				));
+				handles.put(dir + "." + nameStr, new ConfigEntry(field, value));
 			}
 		}
 
@@ -210,10 +195,7 @@ public class AnnoCFG {
 				event.getClass().getSimpleName(), event.getConfig().getSpec(), mySpec, match);
 		if (!match) return; // only act on our own config
 
-		for (String s : handles.keySet()) {
-			ConfigEntry entry = handles.get(s);
-			entry.handle.set(entry.supplier.get());
-		}
+		handles.values().forEach(ConfigEntry::apply);
 		Log.dbg("config-evt", "synced %d handles", handles.size());
 
 		if (postInit != null) {

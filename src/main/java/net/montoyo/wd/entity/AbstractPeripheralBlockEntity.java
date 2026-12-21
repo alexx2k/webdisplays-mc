@@ -4,9 +4,9 @@
 
 package net.montoyo.wd.entity;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -21,7 +21,6 @@ import net.montoyo.wd.utilities.data.BlockSide;
 import net.montoyo.wd.utilities.Log;
 import net.montoyo.wd.utilities.math.Vector3i;
 
-import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.Objects;
 
@@ -34,13 +33,13 @@ public abstract class AbstractPeripheralBlockEntity extends BlockEntity implemen
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    protected void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
 
-        if (tag.contains("WDScreen", 10)) {
-            CompoundTag scr = tag.getCompound("WDScreen");
-            screenPos = new Vector3i(scr.getInt("X"), scr.getInt("Y"), scr.getInt("Z"));
-            screenSide = BlockSide.values()[scr.getByte("Side")];
+        if (tag.child("WDScreen").isPresent()) {
+            ValueInput scr = tag.childOrEmpty("WDScreen");
+            screenPos = new Vector3i(scr.getIntOr("X", 0), scr.getIntOr("Y", 0), scr.getIntOr("Z", 0));
+            screenSide = BlockSide.values()[scr.getByteOr("Side", (byte) 0)];
         } else {
             screenPos = null;
             screenSide = null;
@@ -48,17 +47,16 @@ public abstract class AbstractPeripheralBlockEntity extends BlockEntity implemen
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
 
         if (screenPos != null && screenSide != null) {
-            CompoundTag scr = new CompoundTag();
+            ValueOutput scr = tag.child("WDScreen");
             scr.putInt("X", screenPos.x);
             scr.putInt("Y", screenPos.y);
             scr.putInt("Z", screenPos.z);
             scr.putByte("Side", (byte) screenSide.ordinal());
 
-            tag.put("WDScreen", scr);
         }
     }
 
@@ -131,7 +129,7 @@ public abstract class AbstractPeripheralBlockEntity extends BlockEntity implemen
         return screenSide;
     }
 
-    public void onNeighborChange(Block neighborType, BlockPos neighborPos) {
+    public void onNeighborChange(Block neighborType) {
     }
 
     public InteractionResult onRightClick(Player player, InteractionHand hand) {

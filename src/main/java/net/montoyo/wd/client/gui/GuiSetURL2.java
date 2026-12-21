@@ -4,11 +4,11 @@
 
 package net.montoyo.wd.client.gui;
 
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
 import net.montoyo.wd.WebDisplays;
 import net.montoyo.wd.client.ClientProxy;
 import net.montoyo.wd.client.gui.controls.Button;
@@ -74,7 +74,7 @@ public class GuiSetURL2 extends WDScreen {
 	@Override
 	public void init() {
 		super.init();
-		loadFrom(ResourceLocation.fromNamespaceAndPath("webdisplays", "gui/seturl.json"));
+		loadFrom(Identifier.fromNamespaceAndPath("webdisplays", "gui/seturl.json"));
 		tfURL.setText(screenURL);
 	}
 	
@@ -89,18 +89,18 @@ public class GuiSetURL2 extends WDScreen {
 		CompoundTag tag = stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
 		if (tag.isEmpty() || !tag.contains("PadID")) {
 			UUID uuid = UUID.randomUUID();
-			tag.putUUID("PadID", uuid);
+			tag.store("PadID", UUIDUtil.CODEC, uuid);
 			stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
 			return uuid;
 		}
 
-		return tag.getUUID("PadID");
+		return tag.read("PadID", UUIDUtil.CODEC).orElseThrow();
 	}
 	
 	@GuiSubscribe
 	public void onButtonClicked(Button.ClickEvent ev) {
 		if (ev.getSource() == btnCancel)
-			minecraft.setScreen(null);
+			minecraft.gui.setScreen(null);
 		else if (ev.getSource() == btnOk)
 			validate(tfURL.getText());
 		else if (ev.getSource() == btnShutDown) {
@@ -114,7 +114,7 @@ public class GuiSetURL2 extends WDScreen {
 				stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
 			}
 			
-			minecraft.setScreen(null);
+			minecraft.gui.setScreen(null);
 		}
 	}
 	
@@ -133,7 +133,7 @@ public class GuiSetURL2 extends WDScreen {
 			}
 			
 			url = Util.addProtocol(url);
-//			url = ((ClientProxy) WebDisplays.PROXY).getMCEF().punycode(url);
+//			url = ((ClientProxy) WebDisplays.PROXY).getRinku().punycode(url);
 			
 			if (isPad) {
 				UUID uuid = getUUID();
@@ -151,7 +151,7 @@ public class GuiSetURL2 extends WDScreen {
 				WDNetworkRegistry.sendToServer(C2SMessageScreenCtrl.setURL(tileEntity, screenSide, url, remoteLocation));
 		}
 		
-		minecraft.setScreen(null);
+		minecraft.gui.setScreen(null);
 	}
 	
 	@Override

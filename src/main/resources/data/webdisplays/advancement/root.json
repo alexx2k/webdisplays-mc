@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "minecraft:glass_pane"
+      "id": "minecraft:glass_pane"
     },
     "title": {
       "translate": "advancements.webdisplays.root.title"
@@ -9,7 +9,7 @@
     "description": {
       "translate": "advancements.webdisplays.root.description"
     },
-    "background": "minecraft:textures/gui/advancements/backgrounds/stone.png",
+    "background": "minecraft:gui/advancements/backgrounds/stone",
     "frame": "task",
     "show_toast": false,
     "announce_to_chat": false
@@ -34,9 +34,8 @@
       "webdisplays:screen",
       "webdisplays:batcell",
       "webdisplays:batpack",
-      "webdisplays:minepad"
+      "webdisplays:minepad",
+      "webdisplays:minepad2"
     ]
   }
 }
-
-

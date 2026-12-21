@@ -1,74 +1,32 @@
-# WebDisplays for NeoForge 1.21.1
+# WebDisplays for Minecraft 26.4
 
-An unofficial vibecoded port of WebDisplays to NeoForge 1.21.1. This mod allows you to create screens in your Minecraft world and browse the internet!
-
-## Features
-
-- Create in-game screens that display web content
-- Browse the internet from within Minecraft
-- Watch videos, view websites, and more on your custom displays
-- Multiplayer support - share screens with other players on servers
-
-## Requirements
-
-- **Minecraft**: 1.21.1
-- **Mod Loader**: NeoForge 21.1.x
-- **Java**: 21
-- **MCEF**: 2.1.0+ (Required dependency - provides the Chromium Embedded Framework)
+WebDisplays lets you build interactive browser screens in Minecraft and share them with other players. This unofficial NeoForge port builds on [BrotherBill’s 1.21.1 fork](https://github.com/brother-bill/webdisplays-mc).
 
 ## Installation
 
-1. Install NeoForge for Minecraft 1.21.1
-2. Download and install [MCEF](https://www.curseforge.com/minecraft/mc-mods/mcef) (required dependency)
-3. Download WebDisplays and place it in your `mods` folder
-4. Launch Minecraft
+Use **Minecraft 26.4**, **Java 25**, and **NeoForge 26.4.0.34-beta**. This build targets 26.4 because that is the Minecraft version supported by the Rinku dependency. Minecraft 26.4.1 is outside the supported range.
 
-## Credits & Attribution
+1. Place the WebDisplays JAR in the `mods` folder on the client and any dedicated server.
+2. On each client, install [Rinku 3.0.6 for NeoForge 26.4](https://modrinth.com/mod/rinku/version/xU4BxeOx). Rinku provides the Chromium browser and replaces the old MCEF dependency. Leave Rinku off dedicated servers.
+3. Launch Minecraft. Allow time for Rinku to download its native browser files on first launch.
 
-This is an **unofficial community port** of WebDisplays to NeoForge 1.21.1.
+This is a development build. Back up existing worlds before trying it. Migration of older saves, multiplayer video synchronization, and shader compatibility still need playtesting.
 
-### Original Authors
-- **montoyo** - Original creator of WebDisplays
-- **CinemaMod Group** - Current maintainers of the official WebDisplays mod
+## Building and testing
 
-### Contributors to the Original Mod
-- GiantLuigi4
-- ds58
-- Mysticpasta1
-- WaterPicker
+With JDK 25 installed, run the following from a checkout of this fork.
 
-### 1.21.1 Port
-- **BrotherBill** - Ported to NeoForge 1.21.1
-
-## Original Project
-
-This port is based on the official WebDisplays repository maintained by CinemaMod Group:
-- **GitHub**: https://github.com/CinemaMod/webdisplays
-- **CurseForge**: https://www.curseforge.com/minecraft/mc-mods/webdisplays
-- **Modrinth**: https://modrinth.com/mod/webdisplays
-- **Discord**: https://discord.gg/rNrh5kW8Ty
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-The original WebDisplays mod is also MIT licensed, allowing for modification and redistribution.
-
-## Building from Source
-
-```bash
-# Clone the repository
-git clone https://github.com/YOUR_USERNAME/webdisplays-1.21.1.git
-cd webdisplays-1.21.1
-
-# Build the mod
+```sh
 ./gradlew build
-
-# The built jar will be in build/libs/
+./gradlew runGameTestServer
 ```
 
-## Disclaimer
+The mod JAR appears in `build/libs/`. The GameTest checks that full and thin screens preserve their settings and upgrades when saved and reloaded. Use `./gradlew runClient` to start a development client with Rinku.
 
-This is an unofficial port and is not affiliated with or endorsed by montoyo or CinemaMod Group. For the official version of WebDisplays, please visit the links above.
+## Credits and license
 
-If the official maintainers release a 1.21.1 version, we recommend using their version instead.
+- **montoyo** created WebDisplays.
+- **CinemaMod Group** maintains [the original WebDisplays project](https://github.com/CinemaMod/webdisplays). Contributors include GiantLuigi4, ds58, Mysticpasta1, and WaterPicker.
+- **BrotherBill** ported WebDisplays to NeoForge 1.21.1.
+
+This fork is distributed under the [MIT license](LICENSE) and is unaffiliated with the original maintainers. Find the original mod on [CurseForge](https://www.curseforge.com/minecraft/mc-mods/webdisplays) or [Modrinth](https://modrinth.com/mod/webdisplays), and its community on [Discord](https://discord.gg/rNrh5kW8Ty).

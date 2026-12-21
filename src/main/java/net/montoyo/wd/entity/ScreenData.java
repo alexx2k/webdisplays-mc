@@ -1,17 +1,16 @@
 package net.montoyo.wd.entity;
 
-import com.cinemamod.mcef.MCEF;
-import com.cinemamod.mcef.MCEFBrowser;
-import com.cinemamod.mcef.listeners.MCEFCursorChangeListener;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.NbtOps;
+import de.keksuccino.rinku.Rinku;
+import de.keksuccino.rinku.RinkuBrowser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.montoyo.wd.WebDisplays;
 import net.montoyo.wd.client.ClientProxy;
 import net.montoyo.wd.config.CommonConfig;
@@ -90,13 +89,13 @@ public class ScreenData {
     // CLIENT-SIDE: Delay between sync attempts in ms (allows ads to finish)
     public static final long SYNC_RETRY_DELAY_MS = 3000;
 
-    public static ScreenData deserialize(CompoundTag tag, HolderLookup.Provider registries) {
+    public static ScreenData deserialize(CompoundTag tag, net.minecraft.core.HolderGetter.Provider registries) {
         ScreenData ret = new ScreenData();
-        ret.side = BlockSide.values()[tag.getByte("Side")];
-        ret.size = new Vector2i(tag.getInt("Width"), tag.getInt("Height"));
-        ret.resolution = new Vector2i(tag.getInt("ResolutionX"), tag.getInt("ResolutionY"));
-        ret.rotation = Rotation.values()[tag.getByte("Rotation")];
-        ret.url = tag.getString("URL");
+        ret.side = BlockSide.values()[tag.getByteOr("Side", (byte) 0)];
+        ret.size = new Vector2i(tag.getIntOr("Width", 0), tag.getIntOr("Height", 0));
+        ret.resolution = new Vector2i(tag.getIntOr("ResolutionX", 0), tag.getIntOr("ResolutionY", 0));
+        ret.rotation = Rotation.values()[tag.getByteOr("Rotation", (byte) 0)];
+        ret.url = tag.getStringOr("URL", "");
         ret.videoType = VideoType.getTypeFromURL(ret.url);
 
         if (ret.resolution.x <= 0 || ret.resolution.y <= 0) {
@@ -110,54 +109,54 @@ public class ScreenData {
         }
 
         if (tag.contains("OwnerName")) {
-            String name = tag.getString("OwnerName");
-            UUID uuid = tag.getUUID("OwnerUUID");
+            String name = tag.getStringOr("OwnerName", "");
+            UUID uuid = tag.read("OwnerUUID", UUIDUtil.CODEC).orElseThrow();
             ret.owner = new NameUUIDPair(name, uuid);
         }
 
-        ListTag friends = tag.getList("Friends", 10);
+        ListTag friends = tag.getListOrEmpty("Friends");
         ret.friends = new ArrayList<>(friends.size());
 
         for (int i = 0; i < friends.size(); i++) {
-            CompoundTag nf = friends.getCompound(i);
-            NameUUIDPair pair = new NameUUIDPair(nf.getString("Name"), nf.getUUID("UUID"));
+            CompoundTag nf = friends.getCompoundOrEmpty(i);
+            NameUUIDPair pair = new NameUUIDPair(nf.getStringOr("Name", ""), nf.read("UUID", UUIDUtil.CODEC).orElseThrow());
             ret.friends.add(pair);
         }
 
-        ret.friendRights = tag.getByte("FriendRights");
-        ret.otherRights = tag.getByte("OtherRights");
+        ret.friendRights = tag.getByteOr("FriendRights", (byte) 0);
+        ret.otherRights = tag.getByteOr("OtherRights", (byte) 0);
 
-        ListTag upgrades = tag.getList("Upgrades", 10);
+        ListTag upgrades = tag.getListOrEmpty("Upgrades");
         ret.upgrades = new ArrayList<>();
 
         for (int i = 0; i < upgrades.size(); i++)
-            ret.upgrades.add(ItemStack.parseOptional(registries, upgrades.getCompound(i)));
+            ret.upgrades.add(ItemStack.OPTIONAL_CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), upgrades.get(i)).result().orElse(ItemStack.EMPTY));
 
         if (tag.contains("AutoVolume"))
-            ret.autoVolume = tag.getBoolean("AutoVolume");
+            ret.autoVolume = tag.getBooleanOr("AutoVolume", false);
 
         if (tag.contains("OwnerVolume"))
-            ret.ownerVolume = Math.max(0, Math.min(100, tag.getInt("OwnerVolume")));
+            ret.ownerVolume = Math.max(0, Math.min(100, tag.getIntOr("OwnerVolume", 0)));
 
         if (tag.contains("SyncEnabled"))
-            ret.userSyncEnabled = tag.getBoolean("SyncEnabled");
+            ret.userSyncEnabled = tag.getBooleanOr("SyncEnabled", false);
 
         // Sync state — sent with getUpdateTag so late-joining players can sync to the master's
         // current playback position immediately, instead of waiting for the next broadcast tick.
         // Fixes hiiiq / Mysticpasta1 reports of players seeing out-of-sync screens.
-        if (tag.hasUUID("SyncMaster"))
-            ret.syncMasterUUID = tag.getUUID("SyncMaster");
+        if (tag.read("SyncMaster", UUIDUtil.CODEC).isPresent())
+            ret.syncMasterUUID = tag.read("SyncMaster", UUIDUtil.CODEC).orElseThrow();
         if (tag.contains("SyncTime"))
-            ret.syncPlaybackTime = tag.getDouble("SyncTime");
+            ret.syncPlaybackTime = tag.getDoubleOr("SyncTime", 0.0);
         if (tag.contains("SyncPaused"))
-            ret.syncPaused = tag.getBoolean("SyncPaused");
+            ret.syncPaused = tag.getBooleanOr("SyncPaused", false);
         if (tag.contains("SyncTs"))
-            ret.syncUpdateTimestamp = tag.getLong("SyncTs");
+            ret.syncUpdateTimestamp = tag.getLongOr("SyncTs", 0L);
 
         return ret;
     }
 
-    public CompoundTag serialize(HolderLookup.Provider registries) {
+    public CompoundTag serialize(net.minecraft.core.HolderGetter.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putByte("Side", (byte) side.ordinal());
         tag.putInt("Width", size.x);
@@ -171,14 +170,14 @@ public class ScreenData {
             Log.warning("Found TES with NO OWNER!!");
         else {
             tag.putString("OwnerName", owner.name);
-            tag.putUUID("OwnerUUID", owner.uuid);
+            tag.store("OwnerUUID", UUIDUtil.CODEC, owner.uuid);
         }
 
         ListTag list = new ListTag();
         for (NameUUIDPair f : friends) {
             CompoundTag nf = new CompoundTag();
             nf.putString("Name", f.name);
-            nf.putUUID("UUID", f.uuid);
+            nf.store("UUID", UUIDUtil.CODEC, f.uuid);
 
             list.add(nf);
         }
@@ -189,7 +188,7 @@ public class ScreenData {
 
         list = new ListTag();
         for (ItemStack is : upgrades)
-            list.add(is.save(registries));
+            list.add(ItemStack.OPTIONAL_CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), is).getOrThrow());
 
         tag.put("Upgrades", list);
         tag.putBoolean("AutoVolume", autoVolume);
@@ -198,7 +197,7 @@ public class ScreenData {
 
         // Sync state — see deserialize() for rationale (late-joiner sync fix).
         if (syncMasterUUID != null)
-            tag.putUUID("SyncMaster", syncMasterUUID);
+            tag.store("SyncMaster", UUIDUtil.CODEC, syncMasterUUID);
         tag.putDouble("SyncTime", syncPlaybackTime);
         tag.putBoolean("SyncPaused", syncPaused);
         tag.putLong("SyncTs", syncUpdateTimestamp);
@@ -207,7 +206,7 @@ public class ScreenData {
     }
 
     public int rightsFor(Player ply) {
-        return rightsFor(ply.getGameProfile().getId());
+        return rightsFor(ply.getGameProfile().id());
     }
 
     public int rightsFor(UUID uuid) {
@@ -255,11 +254,11 @@ public class ScreenData {
     }
 
     public void createBrowser(ScreenBlockEntity be, boolean doAnim) {
-        if (WebDisplays.PROXY instanceof ClientProxy) {
+        if (WebDisplays.PROXY instanceof ClientProxy && Rinku.isInitialized()) {
             browser = WDBrowser.createBrowser(WebDisplays.applyBlacklist(url != null ? url : "https://www.google.com"), false);
 
             // set screen
-            if (browser instanceof MCEFBrowser mcefBrowser) {
+            if (browser instanceof RinkuBrowser mcefBrowser) {
                 if (rotation.isVertical)
                     mcefBrowser.resize(resolution.y, resolution.x);
                 else

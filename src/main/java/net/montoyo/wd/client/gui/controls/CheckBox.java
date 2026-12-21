@@ -4,21 +4,19 @@
 
 package net.montoyo.wd.client.gui.controls;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.common.collect.Lists;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.montoyo.wd.client.gui.loading.JsonOWrapper;
 
 public class CheckBox extends BasicControl {
 
-    private static final ResourceLocation texUnchecked = ResourceLocation.fromNamespaceAndPath("webdisplays", "textures/gui/checkbox.png");
-    private static final ResourceLocation texChecked = ResourceLocation.fromNamespaceAndPath("webdisplays", "textures/gui/checkbox_checked.png");
+    private static final Identifier texUnchecked = Identifier.fromNamespaceAndPath("webdisplays", "textures/gui/checkbox.png");
+    private static final Identifier texChecked = Identifier.fromNamespaceAndPath("webdisplays", "textures/gui/checkbox_checked.png");
     public static final int WIDTH = 16;
     public static final int HEIGHT = 16;
 
@@ -64,10 +62,10 @@ public class CheckBox extends BasicControl {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int mouseButton) {
-        if(mouseButton == 0 && !disabled) {
+        if(mouseButton == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && !disabled) {
             if(mouseX >= x && mouseX <= x + WIDTH + 2 + labelW && mouseY >= y && mouseY < y + HEIGHT) {
                 checked = !checked;
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                 parent.actionPerformed(new CheckedEvent(this));
                 
                 return true;
@@ -78,19 +76,17 @@ public class CheckBox extends BasicControl {
     }
 
     @Override
-    public void draw(GuiGraphics poseStack, int mouseX, int mouseY, float ptt) {
+    public void draw(GuiGraphicsExtractor poseStack, int mouseX, int mouseY, float ptt) {
         if(visible) {
 //            GlStateManager.disableAlpha();
-            poseStack.pose().pushPose();
-            RenderSystem.enableBlend();
+            poseStack.pose().pushMatrix();
             poseStack.blit(
-                    checked ? texChecked : texUnchecked, x, y, 0, 0, 0, WIDTH, HEIGHT, WIDTH, HEIGHT
+                    net.minecraft.client.gui.GuiPipeline.TEXTURED, checked ? texChecked : texUnchecked, x, y, 0, 0, WIDTH, HEIGHT, WIDTH, HEIGHT
             );
-            RenderSystem.disableBlend();
 
-            poseStack.pose().popPose();
+            poseStack.pose().popMatrix();
             boolean inside = (!disabled && mouseX >= x && mouseX <= x + WIDTH + 2 + labelW && mouseY >= y && mouseY < y + HEIGHT);
-            poseStack.drawString(Minecraft.getInstance().font, label, x + WIDTH + 2, y + 4, inside ? 0xFF0080FF : COLOR_WHITE, false);
+            poseStack.text(Minecraft.getInstance().font, label, x + WIDTH + 2, y + 4, inside ? 0xFF0080FF : COLOR_WHITE, false);
         }
     }
 
@@ -136,7 +132,7 @@ public class CheckBox extends BasicControl {
     }
 
     @Override
-    public void postDraw(GuiGraphics poseStack, int mouseX, int mouseY, float ptt) {
+    public void postDraw(GuiGraphicsExtractor poseStack, int mouseX, int mouseY, float ptt) {
         if(tooltip != null && !disabled && mouseX >= x && mouseX <= x + WIDTH + 2 + labelW && mouseY >= y && mouseY < y + HEIGHT)
             parent.drawTooltip(poseStack, tooltip, mouseX, mouseY);
     }

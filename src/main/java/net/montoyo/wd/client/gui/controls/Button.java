@@ -4,16 +4,11 @@
 
 package net.montoyo.wd.client.gui.controls;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.gui.GuiGraphics;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentContents;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
 import net.montoyo.wd.client.gui.loading.JsonOWrapper;
-import org.lwjgl.glfw.GLFW;
 
-import java.util.function.Supplier;
 
 public class Button extends Control {
 
@@ -58,9 +53,8 @@ public class Button extends Control {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int mouseButton) {
-        if(mouseButton == 0 && btn.mouseClicked(mouseX, mouseY, mouseButton)) {
+        if(mouseButton == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && btn.mouseClicked(mouseEvent(mouseX, mouseY, mouseButton), false)) {
             selected = true;
-            btn.playDownSound(mc.getSoundManager());
 
             if(!onClick())
                 parent.actionPerformed(new ClickEvent(this));
@@ -72,8 +66,8 @@ public class Button extends Control {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int state) {
-        if(selected && state == 0) {
-            btn.mouseReleased(mouseX, mouseY,state);
+        if(selected && state == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
+            btn.mouseReleased(mouseEvent(mouseX, mouseY, state));
             selected = false;
 
             return true;
@@ -83,9 +77,16 @@ public class Button extends Control {
     }
 
     @Override
-    public void draw(GuiGraphics poseStack, int mouseX, int mouseY, float ptt) {
-        btn.setFGColor(16777215);
-        btn.render(poseStack, mouseX, mouseY, ptt);
+    public void draw(GuiGraphicsExtractor poseStack, int mouseX, int mouseY, float ptt) {
+        int color = getTextColor();
+        if (color != 0 && btn.isVisible()) {
+            Component label = btn.getMessage();
+            btn.setMessage(label.copy().withColor(color & 0xFFFFFF));
+            btn.extractRenderState(poseStack);
+            btn.setMessage(label);
+        } else {
+            btn.extractRenderState(poseStack);
+        }
     }
 
     public void setLabel(String label) {
@@ -150,19 +151,19 @@ public class Button extends Control {
     }
 
     public void setVisible(boolean visible) {
-        btn.visible = visible;
+        btn.setVisible(visible);
     }
 
     public boolean isVisible() {
-        return btn.visible;
+        return btn.isVisible();
     }
 
     public void show() {
-        btn.visible = true;
+        btn.setVisible(true);
     }
 
     public void hide() {
-        btn.visible = false;
+        btn.setVisible(false);
     }
 
     public boolean isShiftDown() {
@@ -171,9 +172,8 @@ public class Button extends Control {
 
     @Override
     public boolean keyUp(int key, int scanCode, int modifiers) {
-        if(key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+        if(key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT) {
             shiftDown = false;
-            btn.setFGColor(originalColor);
 
             return true;
         }
@@ -183,9 +183,8 @@ public class Button extends Control {
 
     @Override
     public boolean keyDown(int key, int scanCode, int modifiers) {
-        if(key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+        if(key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT) {
             shiftDown = true;
-            btn.setFGColor(shiftColor);
 
             return true;
         }
@@ -195,18 +194,14 @@ public class Button extends Control {
 
     public void setTextColor(int color) {
         originalColor = color;
-        if(!shiftDown)
-            btn.setFGColor(color);
     }
 
     public int getTextColor() {
-        return btn.getFGColor();
+        return shiftDown ? shiftColor : originalColor;
     }
 
     public void setShiftTextColor(int shiftColor) {
         this.shiftColor = shiftColor;
-        if(shiftDown)
-            btn.setFGColor(shiftColor);
     }
 
     public int getShiftTextColor() {
@@ -224,11 +219,10 @@ public class Button extends Control {
         btn.setHeight(json.getInt("height", 20));
         btn.setMessage(Component.nullToEmpty(tr(json.getString("label", btn.getMessage().getContents().toString()))));
         btn.active =  json.getBool("active", btn.active);
-        btn.visible = json.getBool("visible", btn.visible);
+        btn.setVisible(json.getBool("visible", btn.isVisible()));
 
         originalColor = json.getColor("color", originalColor);
         shiftColor = json.getColor("shiftColor", shiftColor);
-        btn.setFGColor(originalColor);
     }
 
     protected boolean onClick() {

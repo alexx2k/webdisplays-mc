@@ -1,9 +1,8 @@
 package net.montoyo.wd.net;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -34,14 +33,14 @@ public abstract class Packet implements CustomPacketPayload {
      * Check if we're on the client side
      */
     public boolean isClient(IPayloadContext ctx) {
-        return ctx.flow().isClientbound();
+        return ctx.flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND;
     }
 
     /**
      * Check if we're on the server side
      */
     public boolean isServer(IPayloadContext ctx) {
-        return ctx.flow().isServerbound();
+        return ctx.flow() == net.minecraft.network.protocol.PacketFlow.SERVERBOUND;
     }
 
     /**
@@ -55,9 +54,9 @@ public abstract class Packet implements CustomPacketPayload {
     }
 
     /**
-     * Helper to create a ResourceLocation for this mod
+     * Helper to create a Identifier for this mod
      */
-    protected static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath("webdisplays", path);
+    protected static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath("webdisplays", path);
     }
 }

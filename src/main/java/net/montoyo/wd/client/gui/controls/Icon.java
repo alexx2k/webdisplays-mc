@@ -4,13 +4,9 @@
 
 package net.montoyo.wd.client.gui.controls;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 import net.montoyo.wd.client.gui.loading.JsonOWrapper;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11;
 
 public class Icon extends BasicControl {
 
@@ -20,7 +16,7 @@ public class Icon extends BasicControl {
     protected double v1;
     protected double u2;
     protected double v2;
-    protected ResourceLocation texture;
+    protected Identifier texture;
 
     @Override
     public int getWidth() {
@@ -42,21 +38,13 @@ public class Icon extends BasicControl {
         v1 = json.getDouble("v1", 0.0);
         u2 = json.getDouble("u2", 1.0);
         v2 = json.getDouble("v2", 1.0);
-        texture = ResourceLocation.parse(json.getString("resourceLocation", ""));
+        texture = Identifier.parse(json.getString("resourceLocation", ""));
     }
 
     @Override
-    public void draw(GuiGraphics poseStack, int mouseX, int mouseY, float ptt) {
+    public void draw(GuiGraphicsExtractor poseStack, int mouseX, int mouseY, float ptt) {
         if(texture != null) {
-            poseStack.pose().pushPose();
-//            RenderSystem.enableTexture();
-            RenderSystem.setShaderTexture(1, texture);
-            RenderSystem.bindTexture(1);
-            RenderSystem.enableBlend();
-            fillTexturedRect(poseStack.pose(), x, y, width, height, u1, v1, u2, v2);
-            RenderSystem.disableBlend();
-            RenderSystem.bindTexture(-1);
-            poseStack.pose().popPose();
+            poseStack.blit(texture, x, y, x + width, y + height, (float)u1, (float)u2, (float)v1, (float)v2);
         }
     }
 
@@ -75,7 +63,7 @@ public class Icon extends BasicControl {
         this.v2 = v2;
     }
 
-    public void setTexture(ResourceLocation texture) {
+    public void setTexture(Identifier texture) {
         this.texture = texture;
     }
 

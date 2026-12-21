@@ -4,30 +4,25 @@
 
 package net.montoyo.wd.client;
 
-import com.cinemamod.mcef.MCEF;
-import com.cinemamod.mcef.MCEFBrowser;
+import net.minecraft.core.UUIDUtil;
+import de.keksuccino.rinku.Rinku;
+import de.keksuccino.rinku.RinkuBrowser;
 import com.mojang.authlib.GameProfile;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Options;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.ClientAdvancements;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.packs.resources.ReloadableResourceManager;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.InteractionHand;
@@ -45,19 +40,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
-import net.neoforged.neoforge.client.event.RenderHighlightEvent;
+import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.LogicalSide;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.montoyo.wd.SharedProxy;
 import net.montoyo.wd.WebDisplays;
@@ -95,14 +86,11 @@ import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
 import org.cef.browser.CefMessageRouter;
 import org.cef.misc.CefCursorType;
-import org.lwjgl.glfw.GLFW;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import javax.annotation.Nonnull;
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.*;
@@ -115,7 +103,11 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		INSTANCE = this;
 	}
 	
-	public static void renderCrosshair(Options options, int screenWidth, int screenHeight, int offset, GuiGraphics poseStack, CallbackInfo ci) {
+    @SubscribeEvent
+    public void renderCrosshair(net.neoforged.neoforge.client.event.RenderHudLayerEvent.Pre event) {
+        if (!event.getName().equals(net.neoforged.neoforge.client.gui.VanillaHudLayers.CROSSHAIR) || mc.player == null) return;
+        GuiGraphicsExtractor poseStack = event.getGuiGraphics();
+        int screenWidth = poseStack.guiWidth(), screenHeight = poseStack.guiHeight();
 		ItemStack stack = Minecraft.getInstance().player.getItemInHand(InteractionHand.MAIN_HAND);
 		ItemStack stack1 = Minecraft.getInstance().player.getItemInHand(InteractionHand.OFF_HAND);
 		
@@ -123,7 +115,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 			float sign = 1;
 			if (Minecraft.getInstance().player.getMainArm() == HumanoidArm.LEFT) sign = -1;
 			if (!MinePadRenderer.renderAtSide(sign)) {
-				ci.cancel();
+				event.setCanceled(true);
 				return;
 			}
 		} else {
@@ -131,7 +123,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 				float sign = -1;
 				if (Minecraft.getInstance().player.getMainArm() == HumanoidArm.LEFT) sign = 1;
 				if (!MinePadRenderer.renderAtSide(sign)) {
-					ci.cancel();
+					event.setCanceled(true);
 					return;
 				}
 			}
@@ -142,12 +134,11 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 			return;
 		
 		if (!LaserPointerRenderer.isOn()) {
-			RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
 
-			poseStack.blit(ResourceLocation.parse(
+			poseStack.blit(net.minecraft.client.gui.GuiPipeline.CROSSHAIR, Identifier.parse(
 					"webdisplays:textures/gui/cursors.png"
-			), (screenWidth - 15) / 2, (screenHeight - 15) / 2, offset, 240, 240, 15, 15, 256, 256);
-			ci.cancel();
+			), (screenWidth - 15) / 2, (screenHeight - 15) / 2, 240, 240, 15, 15, 256, 256);
+			event.setCanceled(true);
 			return;
 		}
 		
@@ -158,12 +149,11 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		BlockPos bpos = result.getBlockPos();
 		
 		if (result.getType() != HitResult.Type.BLOCK || mc.level.getBlockState(bpos).getBlock() != BlockRegistry.SCREEN_BLOCk.get()) {
-			RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
 
-			poseStack.blit(ResourceLocation.parse(
+			poseStack.blit(net.minecraft.client.gui.GuiPipeline.CROSSHAIR, Identifier.parse(
 					"webdisplays:textures/gui/cursors.png"
-			), (screenWidth - 15) / 2, (screenHeight - 15) / 2, offset, 240, 240, 15, 15, 256, 256);
-			ci.cancel();
+			), (screenWidth - 15) / 2, (screenHeight - 15) / 2, 240, 240, 15, 15, 256, 256);
+			event.setCanceled(true);
 			return;
 		}
 
@@ -184,13 +174,12 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		// for some reason, the cursor gets offset at this value
 		if (sc.mouseType >= CefCursorType.NOT_ALLOWED.ordinal()) coordX -= 15;
 		
-		RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
 
-		poseStack.blit(ResourceLocation.parse(
+		poseStack.blit(net.minecraft.client.gui.GuiPipeline.CROSSHAIR, Identifier.parse(
 				"webdisplays:textures/gui/cursors.png"
-		), (screenWidth - 15) / 2, (screenHeight - 15) / 2, offset, coordX, coordY, 15, 15, 256, 256);
+		), (screenWidth - 15) / 2, (screenHeight - 15) / 2, coordX, coordY, 15, 15, 256, 256);
 
-		ci.cancel();
+		event.setCanceled(true);
 	}
 
 	public List<ScreenBlockEntity> getScreens() {
@@ -218,7 +207,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 				throw new RuntimeException(e);
 			}
 			view = WDBrowser.createBrowser(WebDisplays.applyBlacklist(webUrl), false);
-			if (view instanceof MCEFBrowser browser) {
+			if (view instanceof RinkuBrowser browser) {
 				browser.resize((int) WebDisplays.INSTANCE.padResX, (int) WebDisplays.INSTANCE.padResY);
 				browser.setCursorChangeListener((cursor) -> {
 					activeCursor = cursor;
@@ -247,11 +236,6 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 	private int miniservPort;
 	private boolean msClientStarted;
 	
-	//Client-side advancement hack
-	private final Field advancementToProgressField = findAdvancementToProgressField();
-	private ClientAdvancements lastAdvMgr;
-	private Map advancementToProgress;
-	
 	//Tracking
 	private final ArrayList<ScreenBlockEntity> screenTracking = new ArrayList<>();
 	private int lastTracked = 0;
@@ -263,21 +247,25 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 	
 	/**************************************** INHERITED METHODS ****************************************/
 	// Note: These static methods are registered via bus.addListener() in WebDisplays constructor
-	public static void onClientSetup(FMLClientSetupEvent event) {
-		BlockEntityRenderers.register(TileRegistry.SCREEN_BLOCK_ENTITY.get(), new ScreenRenderer.ScreenRendererProvider());
-	}
+    public static void registerRenderers(net.neoforged.bus.api.IEventBus bus) {
+        var renderers = net.neoforged.neoforge.client.registries.DependentDeferredRegister.createBlockEntityRenderers("webdisplays");
+        renderers.registerRenderer(TileRegistry.SCREEN_BLOCK_ENTITY, context -> new ScreenRenderer());
+        renderers.register(bus);
+        bus.addListener(ConnectedScreenModel::bake);
+    }
 
-	public static void onModelRegistryEvent(ModelEvent.RegisterGeometryLoaders event) {
-		event.register(ScreenModelLoader.SCREEN_LOADER, new ScreenModelLoader());
-		event.register(ScreenThinModelLoader.LOADER_ID, new ScreenThinModelLoader());
-	}
-	
+    @Override
+    public void init() {
+        Rinku.scheduleForInit(success -> {
+            if (success) onCefInit();
+        });
+    }
+
 	@Override
 	public void preInit() {
 		super.preInit();
-		mc = Minecraft.getInstance();
+		WebDisplays.getModEventBus().addListener(this::registerReloadListener);
 		NeoForge.EVENT_BUS.register(this);
-		NeoForge.EVENT_BUS.register(net.montoyo.wd.client.renderers.MinePadOverlayRenderer.class);
 	}
 	
 	@Override
@@ -285,9 +273,9 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		minePadRenderer = new MinePadRenderer();
 		laserPointerRenderer = new LaserPointerRenderer();
 
-		if (!MCEF.isInitialized()) return;
+		if (!Rinku.isInitialized()) return;
 
-		MCEF.getApp().getHandle().registerSchemeHandlerFactory(
+		Rinku.getApp().getHandle().registerSchemeHandlerFactory(
 				"webdisplays", "",
 				(browser, frame, url, request) -> {
 					// TODO: check if it's a webdisplays browser?
@@ -295,15 +283,14 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 				}
 		);
 
-		MCEF.getClient().addDisplayHandler(DisplayHandler.INSTANCE);
-		MCEF.getClient().getHandle().addMessageRouter(CefMessageRouter.create(WDRouter.INSTANCE));
+		Rinku.getClient().addDisplayHandler(DisplayHandler.INSTANCE);
+		Rinku.getClient().getHandle().addMessageRouter(CefMessageRouter.create(WDRouter.INSTANCE));
 
-		findAdvancementToProgressField();
 	}
 	
-	@Override
-	public void postInit() {
-		((ReloadableResourceManager) mc.getResourceManager()).registerReloadListener(this);
+	private void registerReloadListener(AddClientReloadListenersEvent event) {
+		mc = Minecraft.getInstance();
+		event.addListener(Identifier.fromNamespaceAndPath("webdisplays", "gui"), this);
 	}
 	
 	@Override
@@ -327,9 +314,9 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 	
 	@Override
 	public void displayGui(GuiData data) {
-		Screen gui = data.createGui(mc.screen, mc.level);
+		Screen gui = data.createGui(mc.gui.screen(), mc.level);
 		if (gui != null)
-			mc.setScreen(gui);
+			mc.gui.setScreen(gui);
 	}
 	
 	@Override
@@ -351,7 +338,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 	
 	@Override
 	public void onAutocompleteResult(NameUUIDPair[] pairs) {
-		if (mc.screen != null && mc.screen instanceof WDScreen screen) {
+		if (mc.gui.screen() != null && mc.gui.screen() instanceof WDScreen screen) {
 			if (pairs.length == 0)
 				(screen).onAutocompleteFailure();
 			else
@@ -366,7 +353,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 	
 	@Override
 	public void screenUpdateResolutionInGui(Vector3i pos, BlockSide side, Vector2i res) {
-		if (mc.screen != null && mc.screen instanceof GuiScreenConfig gsc) {
+		if (mc.gui.screen() != null && mc.gui.screen() instanceof GuiScreenConfig gsc) {
 			if (gsc.isForBlock(pos.toBlock(), side))
 				gsc.updateResolution(res);
 		}
@@ -374,7 +361,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 	
 	@Override
 	public void screenUpdateRotationInGui(Vector3i pos, BlockSide side, Rotation rot) {
-		if (mc.screen != null && mc.screen instanceof GuiScreenConfig gsc) {
+		if (mc.gui.screen() != null && mc.gui.screen() instanceof GuiScreenConfig gsc) {
 			if (gsc.isForBlock(pos.toBlock(), side))
 				gsc.updateRotation(rot);
 		}
@@ -382,7 +369,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 	
 	@Override
 	public void screenUpdateAutoVolumeInGui(Vector3i pos, BlockSide side, boolean av) {
-		if (mc.screen != null && mc.screen instanceof GuiScreenConfig gsc) {
+		if (mc.gui.screen() != null && mc.gui.screen() instanceof GuiScreenConfig gsc) {
 			if (gsc.isForBlock(pos.toBlock(), side))
 				gsc.updateAutoVolume(av);
 		}
@@ -390,7 +377,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 
 	@Override
 	public void screenUpdateSyncEnabledInGui(Vector3i pos, BlockSide side, boolean enabled) {
-		if (mc.screen != null && mc.screen instanceof GuiScreenConfig gsc) {
+		if (mc.gui.screen() != null && mc.gui.screen() instanceof GuiScreenConfig gsc) {
 			if (gsc.isForBlock(pos.toBlock(), side))
 				gsc.updateSyncEnabled(enabled);
 		}
@@ -398,7 +385,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 
 	@Override
 	public void displaySetPadURLGui(ItemStack is, String padURL) {
-		mc.setScreen(new GuiSetURL2(is, padURL));
+		mc.gui.setScreen(new GuiSetURL2(is, padURL));
 	}
 	
 	@Override
@@ -406,53 +393,20 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		PadData pd = padMap.get(padId);
 		
 		if (pd != null && pd.view != null)
-			mc.setScreen(new GuiMinePad(pd));
+			mc.gui.setScreen(new GuiMinePad(pd));
 	}
 	
 	@Override
 	@Nonnull
-	public HasAdvancement hasClientPlayerAdvancement(@Nonnull ResourceLocation rl) {
-		if (advancementToProgressField != null && mc.player != null && mc.player.connection != null) {
-			ClientAdvancements cam = mc.player.connection.getAdvancements();
-			// In 1.21.1, ClientAdvancements.get() returns AdvancementHolder directly
-			var advHolder = cam.get(rl);
-
-			if (advHolder == null)
-				return HasAdvancement.DONT_KNOW;
-
-			Advancement adv = advHolder.value();
-			
-			if (lastAdvMgr != cam) {
-				lastAdvMgr = cam;
-				
-				try {
-					advancementToProgress = (Map) advancementToProgressField.get(cam);
-				} catch (Throwable t) {
-					Log.warningEx("Could not get ClientAdvancementManager.advancementToProgress field", t);
-					advancementToProgress = null;
-					return HasAdvancement.DONT_KNOW;
-				}
-			}
-			
-			if (advancementToProgress == null)
-				return HasAdvancement.DONT_KNOW;
-			
-			Object progress = advancementToProgress.get(adv);
-			if (progress == null)
-				return HasAdvancement.NO;
-			
-			if (!(progress instanceof AdvancementProgress)) {
-				Log.warning("The ClientAdvancementManager.advancementToProgress map does not contain AdvancementProgress instances");
-				advancementToProgress = null; //Invalidate this: it's wrong
-				return HasAdvancement.DONT_KNOW;
-			}
-			
-			return ((AdvancementProgress) progress).isDone() ? HasAdvancement.YES : HasAdvancement.NO;
-		}
-		
-		return HasAdvancement.DONT_KNOW;
+	public HasAdvancement hasClientPlayerAdvancement(@Nonnull Identifier rl) {
+		if (mc.player == null || mc.player.connection == null) return HasAdvancement.DONT_KNOW;
+		ClientAdvancements advancements = mc.player.connection.getAdvancements();
+		var holder = advancements.get(rl);
+		if (holder == null) return HasAdvancement.DONT_KNOW;
+		AdvancementProgress progress = advancements.progress().get(holder);
+		return progress != null && progress.isDone() ? HasAdvancement.YES : HasAdvancement.NO;
 	}
-	
+
 	@Override
 	public MinecraftServer getServer() {
 		return mc.getSingleplayerServer();
@@ -499,7 +453,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 			return;
 		}
 		
-		SocketAddress saddr = mc.player.connection.getConnection().channel().remoteAddress();
+		SocketAddress saddr = mc.player.connection.getConnection().getRemoteAddress();
 		if (saddr == null || !(saddr instanceof InetSocketAddress)) {
 			Log.warning("Miniserv client: remote address is not inet, assuming local address");
 			saddr = new InetSocketAddress("127.0.0.1", 1234);
@@ -517,11 +471,11 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 	
 	@Override
 	public void closeGui(BlockPos bp, BlockSide bs) {
-		if (mc.screen instanceof WDScreen) {
-			WDScreen scr = (WDScreen) mc.screen;
+		if (mc.gui.screen() instanceof WDScreen) {
+			WDScreen scr = (WDScreen) mc.gui.screen();
 			
 			if (scr.isForBlock(bp, bs))
-				mc.setScreen(null);
+				mc.gui.setScreen(null);
 		}
 	}
 	
@@ -532,7 +486,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 	
 	@Override
 	public boolean isShiftDown() {
-		return Screen.hasShiftDown();
+		return Minecraft.getInstance().hasShiftDown();
 	}
 	
 	
@@ -617,7 +571,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 			// a crash HAS occurred because of this going unchecked, and I'm confused about it
 
 			//noinspection ConstantValue
-			if (camera != null) entity = camera.getEntity();
+			if (camera != null) entity = camera.entity();
 			//noinspection ConstantValue
 			if (entity == null) entity = mc.player;
 			//noinspection ConstantValue
@@ -666,7 +620,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 			return;
 		}
 
-		UUID playerUUID = mc.player.getGameProfile().getId();
+		UUID playerUUID = mc.player.getGameProfile().id();
 		long now = System.currentTimeMillis();
 
 		for (ScreenBlockEntity tes : screenTracking) {
@@ -930,19 +884,26 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 	}
 
 	@SubscribeEvent
+	public void onClientChat(net.neoforged.neoforge.client.event.ClientChatEvent event) {
+		if (event.getMessage().equals("!WD render recipes")) {
+			event.setCanceled(true);
+			renderRecipes();
+		}
+	}
+
+	@SubscribeEvent
 	public void onTick(ClientTickEvent.Post ev) {
-		
 		//Help
-		if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), GLFW.GLFW_KEY_F1)) {
+		if (InputConstants.isKeyDown(InputConstants.KEY_F1)) {
 			if (!isF1Down) {
 				isF1Down = true;
 
 				String wikiName = null;
-				String screenType = mc.screen == null ? "null" : mc.screen.getClass().getSimpleName();
-				if (mc.screen instanceof WDScreen) {
-					wikiName = ((WDScreen) mc.screen).getWikiPageName();
-				} else if (mc.screen instanceof AbstractContainerScreen) {
-					Slot slot = ((AbstractContainerScreen) mc.screen).getSlotUnderMouse();
+				String screenType = mc.gui.screen() == null ? "null" : mc.gui.screen().getClass().getSimpleName();
+				if (mc.gui.screen() instanceof WDScreen) {
+					wikiName = ((WDScreen) mc.gui.screen()).getWikiPageName();
+				} else if (mc.gui.screen() instanceof AbstractContainerScreen) {
+					Slot slot = ((AbstractContainerScreen) mc.gui.screen()).getRawHoveredSlot();
 					if (slot != null && slot.hasItem()) {
 						net.minecraft.world.item.Item item = slot.getItem().getItem();
 						if (item instanceof WDItem) {
@@ -950,7 +911,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 						} else {
 							// Block-items (keyboard, screen, peripheral, etc.) don't implement WDItem.
 							// Derive wiki name from registry path if it's a WebDisplays item.
-							net.minecraft.resources.ResourceLocation rl = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+							net.minecraft.resources.Identifier rl = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
 							if (rl != null && "webdisplays".equals(rl.getNamespace())) {
 								// Capitalize first letter for wiki convention (e.g. "screen" -> "Screen")
 								String path = rl.getPath();
@@ -971,12 +932,12 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 
 				if (wikiName != null) {
 					// Open in player's default browser via Minecraft's util. The old call used
-					// MCEF's openExampleBrowser which no longer exists; opening externally is
+					// Rinku's openExampleBrowser which no longer exists; opening externally is
 					// the standard Minecraft pattern for wiki links (used by mods like JEI).
 					try {
 						String url = "https://montoyo.net/wdwiki/index.php/" + wikiName;
 						Log.dbg("f1", "opening URI: %s", url);
-						net.minecraft.Util.getPlatform().openUri(new java.net.URI(url));
+						com.mojang.blaze3d.Blaze3D.openUri(new java.net.URI(url));
 					} catch (java.net.URISyntaxException e) {
 						Log.warningEx("Failed to open wiki page for '%s'", e, wikiName);
 					}
@@ -986,8 +947,8 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 			isF1Down = false;
 		
 		//Workaround cuz chat sux
-		if (nextScreen != null && mc.screen == null) {
-			mc.setScreen(nextScreen);
+		if (nextScreen != null && mc.gui.screen() == null) {
+			mc.gui.setScreen(nextScreen);
 			nextScreen = null;
 		}
 		
@@ -1005,7 +966,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		
 		
 		//Load/unload minePads depending on which item is in the player's hand
-		if (++minePadTickCounter >= 10) {
+		if (Rinku.isInitialized() && ++minePadTickCounter >= 10) {
 			minePadTickCounter = 0;
 			Player ep = mc.player;
 			
@@ -1013,8 +974,8 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 				pd.isInHotbar = false;
 			
 			if (ep != null) {
-				updateInventory(ep.getInventory().items, ep.getItemInHand(InteractionHand.MAIN_HAND), 9);
-				updateInventory(ep.getInventory().offhand, ep.getItemInHand(InteractionHand.OFF_HAND), 1); //Is this okay?
+				updateInventory(ep.getInventory().getNonEquipmentItems(), ep.getItemInHand(InteractionHand.MAIN_HAND), 9);
+				updateInventory(java.util.List.of(ep.getOffhandItem()), ep.getItemInHand(InteractionHand.OFF_HAND), 1); //Is this okay?
 			}
 			
 			//TODO: Check for GuiContainer.draggedStack
@@ -1045,9 +1006,19 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		}
 	}
 
-	@SubscribeEvent
-	public void onMouseInput(InputEvent.MouseButton.Pre ev) {
-		if (mc.screen != null) return;
+    // Preserve the WebDisplays wire format across the GLFW to SDL change.
+    public static int networkButton(int button) {
+        return switch (button) {
+            case InputConstants.MOUSE_BUTTON_LEFT -> 0;
+            case InputConstants.MOUSE_BUTTON_RIGHT -> 1;
+            case InputConstants.MOUSE_BUTTON_MIDDLE -> 2;
+            default -> -1;
+        };
+    }
+
+    @SubscribeEvent
+    public void onMouseInput(InputEvent.MouseButton.Pre ev) {
+		if (mc.gui.screen() != null) return;
 		if (mc.player == null || mc.level == null) return;
 
 		Item heldItem = mc.player.getItemInHand(InteractionHand.MAIN_HAND).getItem();
@@ -1056,9 +1027,10 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		HitResult hitResult = mc.hitResult;
 		if (hitResult != null && hitResult.getType() != HitResult.Type.BLOCK && hitResult.getType() != HitResult.Type.MISS) return;
 
-		int button = ev.getButton();
+		int button = networkButton(ev.getButton());
+		if (button < 0) return;
 		int action = ev.getAction();
-		boolean press = (action == GLFW.GLFW_PRESS);
+		boolean press = (action == InputConstants.PRESS);
 
 		ItemLaserPointer.press(press, button);
 		ev.setCanceled(true);
@@ -1070,7 +1042,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		IItemRenderer renderer;
 		
 		if (ItemRegistry.MINEPAD.isBound() && ItemRegistry.LASER_POINTER.isBound()) {
-			if (item == ItemRegistry.MINEPAD.get())
+			if (item instanceof ItemMinePad2)
 				renderer = minePadRenderer;
 			else if (item == ItemRegistry.LASER_POINTER.get())
 				renderer = laserPointerRenderer;
@@ -1080,7 +1052,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 			if (ev.getHand() == InteractionHand.OFF_HAND)
 				handSide = handSide.getOpposite();
 			
-			if (renderer.render(ev.getPoseStack(), ev.getItemStack(), (handSide == HumanoidArm.RIGHT) ? 1.0f : -1.0f, ev.getSwingProgress(), ev.getEquipProgress(), ev.getMultiBufferSource(), ev.getPackedLight())) {
+			if (renderer != null && renderer.render(ev.getPoseStack(), ev.getItemStack(), (handSide == HumanoidArm.RIGHT) ? 1.0f : -1.0f, ev.getSwingProgress(), ev.getEquipProgress(), ev.getSubmitNodeCollector(), ev.getPackedLight(), ev.getPlayerState())) {
 				ev.setCanceled(true);
 			}
 		}
@@ -1090,9 +1062,9 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 	public void onWorldUnload(LevelEvent.Unload ev) {
 		Log.info("World unloaded; killing screens...");
 		if (ev.getLevel() instanceof Level level) {
-			ResourceLocation dim = level.dimension().location();
+			Identifier dim = level.dimension().identifier();
 			for (int i = screenTracking.size() - 1; i >= 0; i--) {
-				if (screenTracking.get(i).getLevel().dimension().location().equals(dim)) //Could be world == ev.getWorld()
+				if (screenTracking.get(i).getLevel().dimension().identifier().equals(dim)) //Could be world == ev.getWorld()
 					screenTracking.remove(i).unload();
 			}
 		}
@@ -1108,17 +1080,14 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		return mc.level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, mc.player));
 	}
 	
-	private void updateInventory(NonNullList<ItemStack> inv, ItemStack heldStack, int cnt) {
+	private void updateInventory(java.util.List<ItemStack> inv, ItemStack heldStack, int cnt) {
 		for (int i = 0; i < cnt; i++) {
 			ItemStack item = inv.get(i);
 
-			if (ItemRegistry.MINEPAD.isBound()) {
-				if (item.getItem() == ItemRegistry.MINEPAD.get()) {
-					CompoundTag tag = item.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-
-					if (!tag.isEmpty() && tag.contains("PadID"))
-						updatePad(tag.getUUID("PadID"), tag, item == heldStack);
-				}
+			if (item.getItem() instanceof ItemMinePad2) {
+				CompoundTag tag = item.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+						net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
+				tag.read("PadID", UUIDUtil.CODEC).ifPresent(id -> updatePad(id, tag, item == heldStack));
 			}
 		}
 	}
@@ -1129,7 +1098,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		if (pd != null)
 			pd.isInHotbar = true;
 		else if (isSelected && tag.contains("PadURL")) {
-			pd = new PadData(tag.getString("PadURL"), id);
+			pd = new PadData(tag.getStringOr("PadURL", ""), id);
 			padMap.put(id, pd);
 			padList.add(pd);
 		}
@@ -1166,24 +1135,6 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		return false;
 	}
 	
-	private static Field findAdvancementToProgressField() {
-		Field[] fields = ClientAdvancements.class.getDeclaredFields();
-		Optional<Field> result = Arrays.stream(fields).filter(f -> f.getType() == Map.class).findAny();
-		
-		if (result.isPresent()) {
-			try {
-				Field ret = result.get();
-				ret.setAccessible(true);
-				return ret;
-			} catch (Throwable t) {
-				t.printStackTrace();
-			}
-		}
-		
-		Log.warning("ClientAdvancementManager.advancementToProgress field could not be found");
-		return null;
-	}
-	
 	@Override
 	public BlockGetter getWorld(IPayloadContext context) {
 		BlockGetter senderLevel = super.getWorld(context);
@@ -1191,8 +1142,8 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 		return senderLevel;
 	}
 	
-	public static void onDrawSelection(RenderHighlightEvent.Block event) {
-		BlockHitResult bhr = event.getTarget();
+	public static void onDrawSelection(ExtractBlockOutlineRenderStateEvent event) {
+		BlockHitResult bhr = event.getHitResult();
 		BlockState state = Minecraft.getInstance().level.getBlockState(bhr.getBlockPos());
 		if (state.getBlock() instanceof ScreenBlock screen) {
 			Vector3i vec = new Vector3i(bhr.getBlockPos().getX(), bhr.getBlockPos().getY(), bhr.getBlockPos().getZ());
@@ -1217,7 +1168,7 @@ public class ClientProxy extends SharedProxy implements ResourceManagerReloadLis
 	/**
 	 * KEYBINDS
 	 **/
-	public static final KeyMapping KEY_MOUSE = new KeyMapping("webdisplays.key.toggle_mouse", GLFW.GLFW_KEY_R, "key.categories.misc");
+	public static final KeyMapping KEY_MOUSE = new KeyMapping("webdisplays.key.toggle_mouse", InputConstants.KEY_R, KeyMapping.Category.MISC);
 	static boolean rDown = false;
 	public static boolean mouseOn = false;
 	

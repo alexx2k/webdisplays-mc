@@ -5,12 +5,8 @@
     "BBB"
   ],
   "key": {
-    "P": {
-      "item": "webdisplays:craftcomp_peripheral"
-    },
-    "B": {
-      "item": "minecraft:oak_button"
-    }
+    "P": "webdisplays:craftcomp_peripheral",
+    "B": "minecraft:oak_button"
   },
   "result": {
     "id": "webdisplays:rctrl",

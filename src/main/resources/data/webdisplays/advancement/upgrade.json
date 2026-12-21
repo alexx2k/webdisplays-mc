@@ -1,6 +1,6 @@
 {
   "display": {
-    "icon": { "item": "webdisplays:screen" },
+    "icon": { "id": "webdisplays:screen" },
     "title": { "translate": "advancements.webdisplays.upgrade.title" },
     "description": { "translate": "advancements.webdisplays.upgrade.description" },
     "frame": "task"

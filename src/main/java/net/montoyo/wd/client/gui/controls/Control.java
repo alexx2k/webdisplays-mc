@@ -4,30 +4,17 @@
 
 package net.montoyo.wd.client.gui.controls;
 
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.montoyo.wd.client.gui.WDScreen;
 import net.montoyo.wd.client.gui.loading.JsonOWrapper;
 import net.montoyo.wd.utilities.data.Bounds;
-import org.joml.Matrix4f;
 
-import java.util.Arrays;
 
-import static com.mojang.math.Axis.XP;
 
-@OnlyIn(Dist.CLIENT)
 public abstract class Control {
 
     public static final int COLOR_BLACK    = 0xFF000000;
@@ -94,10 +81,10 @@ public abstract class Control {
         return false;
     }
 
-    public void draw(GuiGraphics poseStack, int mouseX, int mouseY, float ptt) {
+    public void draw(GuiGraphicsExtractor poseStack, int mouseX, int mouseY, float ptt) {
     }
 
-    public void postDraw(GuiGraphics poseStack, int mouseX, int mouseY, float ptt) {
+    public void postDraw(GuiGraphicsExtractor poseStack, int mouseX, int mouseY, float ptt) {
     }
 
     public void destroy() {
@@ -113,142 +100,12 @@ public abstract class Control {
     public abstract int getHeight();
     public abstract void setPos(int x, int y);
 
-    public void fillRect(MultiBufferSource.BufferSource source, int x, double y, int w, int h, int color) {
-        double x1 = (double) x;
-        double y1 = (double) y;
-        double x2 = (double) (x + w);
-        double y2 = (double) (y + h);
-        int a = (color >> 24) & 0xFF;
-        int r = (color >> 16) & 0xFF;
-        int g = (color >> 8 ) & 0xFF;
-        int b =  color & 0xFF;
-
-        float[] sdrCol = Arrays.copyOf(RenderSystem.getShaderColor(), 4);
-        RenderSystem.setShaderColor(1, 1, 1, 1f);
-        RenderSystem.enableBlend();
-        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-
-        VertexConsumer consumer = source.getBuffer(RenderType.gui());
-        consumer.addVertex((float) x1, (float) y2, 0.0f).setColor(r, g, b, a);
-        consumer.addVertex((float) x2, (float) y2, 0.0f).setColor(r, g, b, a);
-        consumer.addVertex((float) x2, (float) y1, 0.0f).setColor(r, g, b, a);
-        consumer.addVertex((float) x1, (float) y1, 0.0f).setColor(r, g, b, a);
-
-        RenderSystem.setShaderColor(sdrCol[0], sdrCol[1], sdrCol[2], sdrCol[3]);
-
-        RenderSystem.disableBlend();
+    protected static void fillRect(GuiGraphicsExtractor graphics, int x, double y, int w, int h, int color) {
+        graphics.fill(x, (int)y, x + w, (int)y + h, color);
     }
 
-    public void fillTexturedRect(PoseStack poseStack, int x, int y, int w, int h, double u1, double v1, double u2, double v2) {
-        float x1 = x;
-        float y1 = y;
-        float x2 = (x + w);
-        float y2 = (y + h);
-
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        Matrix4f p = poseStack.last().pose();
-        BufferBuilder vBuffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        vBuffer.addVertex(p, x1, y2, 0.0f).setUv((float) u1, (float) v2).setColor(255, 255, 255, 255);
-        vBuffer.addVertex(p, x2, y2, 0.0f).setUv((float) u2, (float) v2).setColor(255, 255, 255, 255);
-        vBuffer.addVertex(p, x2, y1, 0.0f).setUv((float) u2, (float) v1).setColor(255, 255, 255, 255);
-        vBuffer.addVertex(p, x1, y1, 0.0f).setUv((float) u1, (float) v1).setColor(255, 255, 255, 255);
-        BufferUploader.drawWithShader(vBuffer.buildOrThrow());
-    }
-
-    public static void blend(boolean enable) {
-        if(enable) {
-            RenderSystem.enableBlend();
-            RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_CONSTANT_ALPHA);
-        } else
-            RenderSystem.disableBlend();
-    }
-
-    public void bindTexture(ResourceLocation resLoc) {
-        if(resLoc == null)
-            RenderSystem.setShaderTexture(0, 0); //Damn state manager
-        else
-            RenderSystem.setShaderTexture(0, resLoc);
-    }
-
-    public void drawBorder(GuiGraphics poseStack, int x, int y, int w, int h, int color) {
-        drawBorder(poseStack, x, y, w, h, color, 1.0);
-    }
-
-    public void drawBorder(GuiGraphics poseStack, int x, int y, int w, int h, int color, double sz) {
-        double x1 = (double) x;
-        double y1 = (double) y;
-        double x2 = (double) (x + w);
-        double y2 = (double) (y + h);
-        int a = (color >> 24) & 0xFF;
-        int r = (color >> 16) & 0xFF;
-        int g = (color >> 8 ) & 0xFF;
-        int b =  color & 0xFF;
-
-        float[] sdrCol = Arrays.copyOf(RenderSystem.getShaderColor(), 4);
-        RenderSystem.setShaderColor(((float) r) / 255.f, ((float) g) / 255.f, ((float) b) / 255.f, ((float) a) / 255.f);
-        RenderSystem.enableBlend();
-        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-
-        RenderSystem.setShader(GameRenderer::getPositionShader);
-        BufferBuilder vBuffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-        //Top edge (y = y1)
-        vBuffer.addVertex((float) x1, (float) (y1 + sz), 0.0f);
-        vBuffer.addVertex((float) x2, (float) (y1 + sz), 0.0f);
-        vBuffer.addVertex((float) x2, (float) y1, 0.0f);
-        vBuffer.addVertex((float) x1, (float) y1, 0.0f);
-
-        //Bottom edge (y = y2)
-        vBuffer.addVertex((float) x1, (float) y2, 0.0f);
-        vBuffer.addVertex((float) x2, (float) y2, 0.0f);
-        vBuffer.addVertex((float) x2, (float) (y2 - sz), 0.0f);
-        vBuffer.addVertex((float) x1, (float) (y2 - sz), 0.0f);
-
-        //Left edge (x = x1)
-        vBuffer.addVertex((float) x1, (float) y2, 0.0f);
-        vBuffer.addVertex((float) (x1 + sz), (float) y2, 0.0f);
-        vBuffer.addVertex((float) (x1 + sz), (float) y1, 0.0f);
-        vBuffer.addVertex((float) x1, (float) y1, 0.0f);
-
-        //Right edge (x = x2)
-        vBuffer.addVertex((float) (x2 - sz), (float) y2, 0.0f);
-        vBuffer.addVertex((float) x2, (float) y2, 0.0f);
-        vBuffer.addVertex((float) x2, (float) y1, 0.0f);
-        vBuffer.addVertex((float) (x2 - sz), (float) y1, 0.0f);
-        BufferUploader.drawWithShader(vBuffer.buildOrThrow());
-
-        RenderSystem.setShaderColor(sdrCol[0], sdrCol[1], sdrCol[2], sdrCol[3]);
-
-        RenderSystem.disableBlend();
-    }
-
-    public GuiGraphics beginFramebuffer(RenderTarget fbo, float vpW, float vpH) {
-        GuiGraphics tmpGraphics = new GuiGraphics(Minecraft.getInstance(), Minecraft.getInstance().renderBuffers().bufferSource());
-
-        fbo.bindWrite(true);
-
-        RenderSystem.backupProjectionMatrix();
-        RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0.0f, vpW, vpH, 0.0f, -1.0f,1.0f), VertexSorting.ORTHOGRAPHIC_Z);
-
-        PoseStack poseStack = tmpGraphics.pose();
-        poseStack.pushPose();
-        poseStack.setIdentity();
-        poseStack.mulPose(XP.rotationDegrees(180.0f));
-
-        if(!fbo.useDepth)
-            RenderSystem.disableDepthTest();
-
-        return tmpGraphics;
-    }
-
-    public void endFramebuffer(GuiGraphics guiGraphics, RenderTarget fbo) {
-        if(!fbo.useDepth)
-            RenderSystem.enableDepthTest();
-
-        RenderSystem.colorMask(true, true, true, true);
-        RenderSystem.restoreProjectionMatrix();
-        guiGraphics.pose().popPose();
-        fbo.unbindWrite();
-        mc.getMainRenderTarget().bindWrite(true);
+    protected static net.minecraft.client.input.MouseButtonEvent mouseEvent(double x, double y, int button) {
+        return new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(button, 0));
     }
 
     public static String tr(String text) {

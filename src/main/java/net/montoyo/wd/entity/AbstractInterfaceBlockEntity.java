@@ -4,8 +4,9 @@
 
 package net.montoyo.wd.entity;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -19,7 +20,6 @@ import net.montoyo.wd.utilities.serialization.NameUUIDPair;
 import net.montoyo.wd.utilities.serialization.TypeData;
 import net.montoyo.wd.utilities.serialization.Util;
 
-import net.minecraft.core.HolderLookup;
 
 import java.io.IOException;
 import java.lang.annotation.ElementType;
@@ -43,14 +43,14 @@ public abstract class AbstractInterfaceBlockEntity extends AbstractPeripheralBlo
     private static final Object[] FALSE = new Object[] { false };
     
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    protected void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
         owner = Util.readOwnerFromNBT(tag);
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
         Util.writeOwnerToNBT(tag, owner);
     }
     

@@ -9,9 +9,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.montoyo.wd.client.gui.GuiScreenConfig;
 import net.montoyo.wd.entity.ScreenData;
 import net.montoyo.wd.entity.ScreenBlockEntity;
@@ -43,7 +40,6 @@ public class ScreenConfigData extends GuiData {
 		onlyUpdate = false;
 	}
 	
-	@OnlyIn(Dist.CLIENT)
 	@Override
 	public Screen createGui(Screen old, Level world) {
 		if (old != null && old instanceof GuiScreenConfig) {

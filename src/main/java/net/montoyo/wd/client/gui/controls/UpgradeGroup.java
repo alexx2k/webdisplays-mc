@@ -4,11 +4,8 @@
 
 package net.montoyo.wd.client.gui.controls;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
 import net.montoyo.wd.client.gui.loading.JsonOWrapper;
 
@@ -21,30 +18,29 @@ public class UpgradeGroup extends BasicControl {
     private ArrayList<ItemStack> upgrades;
     private ItemStack overStack;
     private ItemStack clickStack;
-    private final ItemRenderer renderItem = Minecraft.getInstance().getItemRenderer();
 
     public UpgradeGroup() {
         parent.requirePostDraw(this);
     }
 
     @Override
-    public void draw(GuiGraphics poseStack, int mouseX, int mouseY, float ptt) {
+    public void draw(GuiGraphicsExtractor poseStack, int mouseX, int mouseY, float ptt) {
         if(upgrades != null) {
             int x = this.x;
 
             for(ItemStack is: upgrades) {
                 if(is == overStack && !disabled)
-                    fillRect(poseStack.bufferSource(), x, y, 16, 16, 0x80FF0000);
+                    fillRect(poseStack, x, y, 16, 16, 0x80FF0000);
 
-                poseStack.renderItem(is, x, y);
-                poseStack.renderItemDecorations(font, is, x, y);
+                poseStack.item(is, x, y);
+                poseStack.itemDecorations(font, is, x, y);
                 x += 18;
             }
         }
     }
 
     @Override
-    public void postDraw(GuiGraphics poseStack, int mouseX, int mouseY, float ptt) {
+    public void postDraw(GuiGraphicsExtractor poseStack, int mouseX, int mouseY, float ptt) {
         if(overStack != null)
             parent.drawItemStackTooltip(poseStack, overStack, mouseX, mouseY);
     }
@@ -103,7 +99,7 @@ public class UpgradeGroup extends BasicControl {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int mouseButton) {
-        if(mouseButton == 0) {
+        if(mouseButton == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
             // don't process the click if it's not inbounds, lol
             if (
                     mouseX >= x && mouseX <= x + width &&
@@ -120,7 +116,7 @@ public class UpgradeGroup extends BasicControl {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int state) {
-        if(state == 0 && clickStack != null) {
+        if(state == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && clickStack != null) {
             if(clickStack == overStack && !disabled && upgrades.contains(clickStack)) //HOTFIX: Make sure it's actually in the list :p
                 parent.actionPerformed(new ClickEvent(this));
 

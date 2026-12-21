@@ -2,24 +2,20 @@ package net.montoyo.wd.client.audio;
 
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.AudioStream;
-import net.minecraft.client.sounds.SoundBufferLibrary;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.valueproviders.SampledFloat;
 import net.montoyo.wd.entity.ScreenBlockEntity;
 import net.montoyo.wd.entity.ScreenData;
-import org.jetbrains.annotations.Nullable;
 
-import java.util.concurrent.CompletableFuture;
 
 public class WDAudioSource implements SoundInstance {
-    private static final ResourceLocation location = ResourceLocation.parse("webdisplays:audio_source");
+    private static final Identifier location = Identifier.parse("webdisplays:audio_source");
     private static final WeighedSoundEvents events = new WeighedSoundEvents(
-            location, "webdisplays.browser"
+            net.minecraft.network.chat.Component.translatable("webdisplays.browser")
     );
     private static final SampledFloat CONST_1 = new SampledFloat() {
         @Override
@@ -28,7 +24,7 @@ public class WDAudioSource implements SoundInstance {
         }
     };
     private final Sound sound = new Sound(
-            ResourceLocation.parse("webdisplays:unused"),
+            Identifier.parse("webdisplays:unused"),
             CONST_1,
             CONST_1,
             1, Sound.Type.SOUND_EVENT,
@@ -44,19 +40,18 @@ public class WDAudioSource implements SoundInstance {
     }
 
     @Override
-    public ResourceLocation getLocation() {
+    public Identifier getIdentifier() {
         return location;
     }
 
-    @Nullable
     @Override
-    public WeighedSoundEvents resolve(SoundManager pManager) {
-        return events;
+    public boolean resolveAndSelectSound(SoundManager manager) {
+        return true;
     }
 
     @Override
-    public CompletableFuture<AudioStream> getStream(SoundBufferLibrary soundBuffers, Sound sound, boolean looping) {
-        return null;
+    public WeighedSoundEvents getSoundEvent() {
+        return events;
     }
 
     @Override

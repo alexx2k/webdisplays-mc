@@ -6,10 +6,9 @@ package net.montoyo.wd.core;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.advancements.critereon.ContextAwarePredicate;
-import net.minecraft.advancements.critereon.EntityPredicate;
-import net.minecraft.advancements.critereon.SimpleCriterionTrigger;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+import net.minecraft.advancements.triggers.SimpleCriterionTrigger;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.NotNull;
 
@@ -37,26 +36,9 @@ public class WDCriterion extends SimpleCriterionTrigger<WDCriterion.TriggerInsta
         this.trigger(player, instance -> true);
     }
 
-    public static class TriggerInstance implements SimpleCriterionTrigger.SimpleInstance {
-        public static final Codec<TriggerInstance> CODEC = RecordCodecBuilder.create(instance ->
-                instance.group(
-                        EntityPredicate.ADVANCEMENT_CODEC.optionalFieldOf("player").forGetter(TriggerInstance::player)
-                ).apply(instance, TriggerInstance::new)
-        );
-
-        private final Optional<ContextAwarePredicate> player;
-
-        public TriggerInstance(Optional<ContextAwarePredicate> player) {
-            this.player = player;
-        }
-
-        public static TriggerInstance simple() {
-            return new TriggerInstance(Optional.empty());
-        }
-
-        @Override
-        public Optional<ContextAwarePredicate> player() {
-            return player;
-        }
+    public record TriggerInstance(Optional<Holder<LootItemCondition>> player) implements SimpleInstance {
+        static final Codec<TriggerInstance> CODEC = RecordCodecBuilder.create(instance ->
+                instance.group(LootItemCondition.CODEC.optionalFieldOf("player").forGetter(TriggerInstance::player))
+                        .apply(instance, TriggerInstance::new));
     }
 }

@@ -6,12 +6,8 @@
     "SSS"
   ],
   "key": {
-    "S": {
-      "item": "minecraft:oak_slab"
-    },
-    "T": {
-      "item": "minecraft:redstone_torch"
-    }
+    "S": "minecraft:oak_slab",
+    "T": "minecraft:redstone_torch"
   },
   "result": {
     "id": "webdisplays:craftcomp_peripheral",

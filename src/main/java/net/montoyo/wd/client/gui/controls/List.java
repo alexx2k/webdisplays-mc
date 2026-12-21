@@ -4,18 +4,9 @@
 
 package net.montoyo.wd.client.gui.controls;
 
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.montoyo.wd.client.gui.loading.JsonOWrapper;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL20;
 
 import java.util.ArrayList;
 
@@ -62,9 +53,7 @@ public class List extends BasicControl {
     private int width;
     private int height;
     private final ArrayList<Entry> content = new ArrayList<>();
-    private RenderTarget fbo;
     private int selected = -1;
-    private boolean update;
     private int selColor = 0xFF0080FF;
 
     //Scroll handling
@@ -85,7 +74,6 @@ public class List extends BasicControl {
         width = w;
         height = h;
         scrollSize = h - 2;
-        createFBO();
     }
 
     private int getYOffset() {
@@ -97,65 +85,17 @@ public class List extends BasicControl {
         return mouseX >= x + width - 5 && mouseX <= x + width - 1 && mouseY >= y + 1 + scrollPos && mouseY <= y + 1 + scrollPos + scrollSize;
     }
 
-    private void createFBO() {
-        if(fbo != null)
-            fbo.destroyBuffers();
-
-        fbo = new TextureTarget(parent.screen2DisplayX(width), parent.screen2DisplayY(height), true, Minecraft.ON_OSX);
-        fbo.setFilterMode(GL_NEAREST);
-        fbo.bindWrite(true);
-        RenderSystem.clearColor(0.0f, 0.0f, 0.0f, 1.f); //Set alpha to 1
-        RenderSystem.clearDepth(GL_COLOR_BUFFER_BIT);
-        fbo.unbindWrite();
-        mc.getMainRenderTarget().bindWrite(true);
-        update = true;
-    }
-
-    private void renderToFBO(MultiBufferSource.BufferSource source) {
-        GuiGraphics graphics = beginFramebuffer(fbo, width, height);
-        GL11.glColorMask(true, true, true, true);
-        RenderSystem.applyModelViewMatrix();
-        graphics.fill(0, 0, width, height, COLOR_BLACK);
-        RenderSystem.setShaderColor(1.f, 1.f, 1.f, 1.f);
-
-        int offset = 4 - getYOffset();
-        for(int i = 0; i < content.size(); i++) {
-            int pos = i * 12 + offset;
-
-            if(pos + 12 >= 1) {
-                if(pos >= height - 1)
-                    break;
-
-                int color = (i == selected) ? selColor : COLOR_WHITE;
-                graphics.drawString(font, content.get(i).text, 4, i * 12 + offset, color);
-            }
-        }
-
-        graphics.renderOutline(0, 0, width, height, 0xFF808080);
-        graphics.flush();
-        endFramebuffer(graphics, fbo);
-    }
-
-    @Override
-    public void destroy() {
-        if(fbo != null)
-            fbo.destroyBuffers();
-    }
-
     public void setSize(int w, int h) {
         width = w;
         height = h;
-        createFBO();
     }
 
     public void setWidth(int width) {
         this.width = width;
-        createFBO();
     }
 
     public void setHeight(int height) {
         this.height = height;
-        createFBO();
     }
 
     @Override
@@ -182,7 +122,6 @@ public class List extends BasicControl {
                 scrollSize = 4;
         }
 
-        update = true;
     }
 
     public int addElement(String str) {
@@ -210,7 +149,6 @@ public class List extends BasicControl {
 
         if(dis) {
             selected = -1;
-            update = true;
         }
     }
 
@@ -218,7 +156,6 @@ public class List extends BasicControl {
     public void disable() {
         disabled = true;
         selected = -1;
-        update = true;
     }
 
     @Override
@@ -234,7 +171,6 @@ public class List extends BasicControl {
 
         if(selected != sel) {
             selected = sel;
-            update = true;
 
             return true;
         }
@@ -244,7 +180,7 @@ public class List extends BasicControl {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int mouseButton) {
-        if(!disabled && mouseButton == 0) {
+        if(!disabled && mouseButton == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
             if(isInScrollbar(mouseX, mouseY)) {
                 scrolling = true;
                 scrollGrab = mouseY - (y + 1 + scrollPos);
@@ -288,7 +224,6 @@ public class List extends BasicControl {
 
             if(sp != scrollPos) {
                 scrollPos = sp;
-                update = true;
             }
 
             return true;
@@ -308,7 +243,6 @@ public class List extends BasicControl {
 
             if(scrollPos != sp) {
                 scrollPos = sp;
-                update = true;
             }
 
             return true;
@@ -318,18 +252,20 @@ public class List extends BasicControl {
     }
 
     @Override
-    public void draw(GuiGraphics graphics, int mouseX, int mouseY, float ptt) {
+    public void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float ptt) {
         if(visible) {
-            if(update) {
-                renderToFBO(graphics.bufferSource());
-                update = false;
+            graphics.fill(x, y, x + width, y + height, COLOR_BLACK);
+            graphics.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
+            int offset = 4 - getYOffset();
+            for (int i = 0; i < content.size(); i++) {
+                int row = i * 12 + offset;
+                if (row >= height - 1) break;
+                if (row + 12 >= 1)
+                    graphics.text(font, content.get(i).text, x + 4, y + row, i == selected ? selColor : COLOR_WHITE);
             }
-
-            RenderSystem.setShaderTexture(0, fbo.getColorTextureId());
-            RenderSystem.setShaderColor(1.f, 1.f, 1.f, 1.f);
-            fillTexturedRect(graphics.pose(), x, y, width, height, 0.0, 1.0, 1.0, 0.0);
-
-            fillRect(graphics.bufferSource(), x + width - 5, y + 1 + scrollPos, 4, scrollSize, (scrolling || isInScrollbar(mouseX, mouseY)) ? 0xFF202020 : 0xFF404040);
+            graphics.disableScissor();
+            graphics.outline(x, y, width, height, 0xFF808080);
+            fillRect(graphics, x + width - 5, y + 1 + scrollPos, 4, scrollSize, (scrolling || isInScrollbar(mouseX, mouseY)) ? 0xFF202020 : 0xFF404040);
         }
     }
 
@@ -399,7 +335,6 @@ public class List extends BasicControl {
         scrolling = false;
         scrollSize = height - 2;
         selected = -1;
-        update = true;
     }
 
     public void clearRaw() {
@@ -415,7 +350,6 @@ public class List extends BasicControl {
         width = json.getInt("width", 100);
         height = json.getInt("height", 100);
         selColor = json.getColor("selectionColor", 0xFF0080FF);
-        createFBO();
     }
 
 }

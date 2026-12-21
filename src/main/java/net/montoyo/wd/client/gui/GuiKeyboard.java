@@ -4,20 +4,16 @@
 
 package net.montoyo.wd.client.gui;
 
-import com.cinemamod.mcef.MCEFBrowser;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+import com.mojang.blaze3d.platform.InputConstants;
+import de.keksuccino.rinku.RinkuBrowser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.montoyo.wd.WebDisplays;
 import net.montoyo.wd.client.gui.camera.KeyboardCamera;
@@ -35,22 +31,17 @@ import net.montoyo.wd.utilities.data.BlockSide;
 import net.montoyo.wd.utilities.math.Vector2i;
 import net.montoyo.wd.utilities.serialization.TypeData;
 import net.montoyo.wd.utilities.serialization.Util;
-import org.cef.browser.CefBrowser;
 import org.cef.misc.CefCursorType;
-import org.joml.Matrix4f;
 import org.joml.Vector4f;
-import org.lwjgl.glfw.GLFW;
 // Vivecraft VR support disabled for 1.21.1 port
 // import org.vivecraft.client_vr.gameplay.VRPlayer;
 // import org.vivecraft.client_vr.gameplay.screenhandlers.KeyboardHandler;
 
 import java.io.*;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.function.Consumer;
 
-@OnlyIn(Dist.CLIENT)
 public class GuiKeyboard extends WDScreen {
 
     private static final String WARNING_FNAME = "wd_keyboard_warning.txt";
@@ -96,7 +87,7 @@ public class GuiKeyboard extends WDScreen {
         else
             showWarning = !hasUserReadWarning();
 
-        loadFrom(ResourceLocation.fromNamespaceAndPath("webdisplays", "gui/kb_right.json"));
+        loadFrom(Identifier.fromNamespaceAndPath("webdisplays", "gui/kb_right.json"));
 
         if (showWarning) {
             int maxLabelW = 0;
@@ -123,11 +114,6 @@ public class GuiKeyboard extends WDScreen {
                     y += ctrl.getHeight();
                 }
             }
-        } else {
-            if (!minecraft.isWindowActive()) {
-                minecraft.setWindowActive(true);
-                minecraft.mouseHandler.grabMouse();
-            }
         }
 
         defaultBackground = showWarning;
@@ -141,11 +127,15 @@ public class GuiKeyboard extends WDScreen {
         KeyboardCamera.focus(tes, side);
 
         data = tes.getScreen(side);
-        CefBrowser browser = data.browser;
-        ((MCEFBrowser) browser).setCursor(CefCursorType.fromId(data.mouseType));
-        ((MCEFBrowser) browser).setCursorChangeListener((id) -> {
+        if (data == null || !(data.browser instanceof RinkuBrowser browser)) {
+            onClose();
+            return;
+        }
+        browser.setFocus(!showWarning);
+        browser.setCursor(CefCursorType.fromId(data.mouseType));
+        browser.setCursorChangeListener((id) -> {
             data.mouseType = id;
-            ((MCEFBrowser) browser).setCursor(CefCursorType.fromId(id));
+            browser.setCursor(CefCursorType.fromId(id));
         });
     }
 
@@ -157,40 +147,43 @@ public class GuiKeyboard extends WDScreen {
         //     if (VRPlayer.get() != null)
         //         KeyboardHandler.setOverlayShowing(false);
         KeyboardCamera.focus(null, null);
-        CefBrowser browser = data.browser;
-        if (browser instanceof MCEFBrowser mcef) {
+        KeyboardCamera.setMouse(0, false);
+        KeyboardCamera.setMouse(1, false);
+        if (data != null && data.browser instanceof RinkuBrowser mcef) {
+            mcef.setFocus(false);
             mcef.setCursor(CefCursorType.POINTER);
             mcef.setCursorChangeListener((cursor) -> data.mouseType = cursor);
         }
     }
 
     @Override
-    public void onClose() {
-        removed();
-        super.onClose();
-        this.minecraft.popGuiLayer();
+    public boolean isInputCaptured() {
+        return true;
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (quitOnEscape && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+        if (quitOnEscape && keyCode == InputConstants.KEY_ESCAPE) {
             onClose();
             return true;
         }
-        addKey(new TypeData(TypeData.Action.PRESS, keyCode, modifiers, scanCode));
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        if (showWarning) return true;
+        addKey(new TypeData(TypeData.Action.PRESS, keyCode, modifiers, 0));
+        return true;
     }
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
+        if (showWarning) return true;
         addKey(new TypeData(TypeData.Action.TYPE, codePoint, modifiers, 0));
-        return super.charTyped(codePoint, modifiers);
+        return true;
     }
 
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        addKey(new TypeData(TypeData.Action.RELEASE, keyCode, modifiers, scanCode));
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        if (showWarning) return true;
+        addKey(new TypeData(TypeData.Action.RELEASE, keyCode, modifiers, 0));
+        return true;
     }
 
     void addKey(TypeData data) {
@@ -228,8 +221,7 @@ public class GuiKeyboard extends WDScreen {
             btnOk.setVisible(false);
             showWarning = false;
             defaultBackground = false;
-            minecraft.setWindowActive(true);
-            minecraft.mouseHandler.grabMouse();
+            if (data != null && data.browser != null) data.browser.setFocus(true);
         }
     }
 
@@ -269,7 +261,7 @@ public class GuiKeyboard extends WDScreen {
     }
 
     protected void mouse(double mouseX, double mouseY, Consumer<Vector2i> func) {
-        float pct = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
+        float pct = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
 
         double fov = Minecraft.getInstance().options.fov().get();
 
@@ -280,18 +272,13 @@ public class GuiKeyboard extends WDScreen {
         mouseY -= 0.5;
         mouseY = -mouseY;
 
-        Matrix4f proj = Minecraft.getInstance().gameRenderer.getProjectionMatrix(fov);
-
-        Entity e = Minecraft.getInstance().getEntityRenderDispatcher().camera.getEntity();
-
-        PoseStack camera = new PoseStack();
+        Entity e = minecraft.getCameraEntity();
+        if (e == null) return;
         float[] angle = KeyboardCamera.getAngle(e, pct);
-        camera.mulPose(Axis.XP.rotationDegrees(angle[0]));
-        camera.mulPose(Axis.YP.rotationDegrees(angle[1] + 180.0F));
-
-        Vector4f coord = new Vector4f(2f * (float) mouseX, 2 * (float) mouseY, 0, 1f);
-        coord.add(proj.invert().transform(coord));
-        coord = camera.last().pose().invert().transform(coord);
+        float tan = (float)Math.tan(Math.toRadians(fov) / 2);
+        Vector4f coord = new Vector4f((float)(2 * mouseX * tan * width / height),
+                (float)(2 * mouseY * tan), -1, 0);
+        coord.rotateX((float)Math.toRadians(-angle[0])).rotateY((float)Math.toRadians(-angle[1] - 180));
 
         Vec3 vec3 = e.getEyePosition(pct);
         Vec3 vec31 = new Vec3(coord.x, coord.y, coord.z).normalize();
@@ -304,6 +291,10 @@ public class GuiKeyboard extends WDScreen {
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
+        if (showWarning) {
+            super.mouseMoved(mouseX, mouseY);
+            return;
+        }
         mouse(mouseX, mouseY, (hit) -> {
             tes.handleMouseEvent(side, ClickControl.ControlType.MOVE, hit, -1);
             WDNetworkRegistry.sendToServer(C2SMessageScreenCtrl.laserMove(tes, side, hit));
@@ -312,36 +303,47 @@ public class GuiKeyboard extends WDScreen {
         super.mouseMoved(mouseX, mouseY);
     }
 
+    // Screen controls use 1 for the primary click and 0 for the secondary click.
+    private static int screenButton(int button) {
+        return switch (button) {
+            case InputConstants.MOUSE_BUTTON_LEFT -> 1;
+            case InputConstants.MOUSE_BUTTON_RIGHT -> 0;
+            case InputConstants.MOUSE_BUTTON_MIDDLE -> 2;
+            default -> -1;
+        };
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        mouse(mouseX, mouseY, (hit) -> {
-            tes.handleMouseEvent(side, ClickControl.ControlType.MOVE, hit, -1);
-            tes.handleMouseEvent(side, ClickControl.ControlType.DOWN, hit, button);
-            WDNetworkRegistry.sendToServer(C2SMessageScreenCtrl.laserDown(tes, side, hit, button));
+        int wireButton = screenButton(button);
+        if (showWarning || wireButton < 0) return super.mouseClicked(mouseX, mouseY, button);
+        mouse(mouseX, mouseY, hit -> {
+            tes.handleMouseEvent(side, ClickControl.ControlType.DOWN, hit, wireButton);
+            WDNetworkRegistry.sendToServer(C2SMessageScreenCtrl.laserDown(tes, side, hit, wireButton));
         });
-
-        KeyboardCamera.setMouse(button, true);
-
-        return super.mouseClicked(mouseX, mouseY, button);
+        if (wireButton < 2) KeyboardCamera.setMouse(wireButton, true);
+        return true;
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        mouse(mouseX, mouseY, (hit) -> {
-            tes.handleMouseEvent(side, ClickControl.ControlType.MOVE, hit, -1);
-            tes.handleMouseEvent(side, ClickControl.ControlType.UP, hit, button);
-            WDNetworkRegistry.sendToServer(C2SMessageScreenCtrl.laserUp(tes, side, button));
-        });
-
-        KeyboardCamera.setMouse(button, false);
-
-        return super.mouseReleased(mouseX, mouseY, button);
+        int wireButton = screenButton(button);
+        if (showWarning || wireButton < 0) return super.mouseReleased(mouseX, mouseY, button);
+        mouse(mouseX, mouseY, hit -> tes.handleMouseEvent(side, ClickControl.ControlType.MOVE, hit, -1));
+        tes.handleMouseEvent(side, ClickControl.ControlType.UP, null, wireButton);
+        WDNetworkRegistry.sendToServer(C2SMessageScreenCtrl.laserUp(tes, side, wireButton));
+        if (wireButton < 2) KeyboardCamera.setMouse(wireButton, false);
+        return true;
     }
 
     @Override
     public void tick() {
-        double mouseX = Minecraft.getInstance().mouseHandler.xpos() / Minecraft.getInstance().getWindow().getWidth();
-        double mouseY = Minecraft.getInstance().mouseHandler.ypos() / Minecraft.getInstance().getWindow().getHeight();
+        if (showWarning) {
+            super.tick();
+            return;
+        }
+        double mouseX = Minecraft.getInstance().mouseHandler.getScaledXPos(Minecraft.getInstance().getWindow()) / Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        double mouseY = Minecraft.getInstance().mouseHandler.getScaledYPos(Minecraft.getInstance().getWindow()) / Minecraft.getInstance().getWindow().getGuiScaledHeight();
 
         mouse(mouseX * width, mouseY * height, (hit) -> {
             tes.handleMouseEvent(side, ClickControl.ControlType.MOVE, hit, -1);

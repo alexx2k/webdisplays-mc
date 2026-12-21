@@ -2,11 +2,9 @@ package net.montoyo.wd.controls.builtin;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.montoyo.wd.controls.ScreenControl;
 import net.montoyo.wd.core.MissingPermissionException;
@@ -22,7 +20,7 @@ import java.util.function.Function;
  */
 @Deprecated
 public class ManageRightsAndUpdgradesControl extends ScreenControl {
-	public static final ResourceLocation id = ResourceLocation.parse("webdisplays:mod_rights_upgrades");
+	public static final Identifier id = Identifier.parse("webdisplays:mod_rights_upgrades");
 	
 	public enum ControlType {
 		RIGHTS, UPGRADES
@@ -92,7 +90,7 @@ public class ManageRightsAndUpdgradesControl extends ScreenControl {
 			case RIGHTS -> {
 				ScreenData scr = tes.getScreen(side);
 
-				int fr = scr.owner.uuid.equals(player.getGameProfile().getId()) ? friendRights : scr.friendRights;
+				int fr = scr.owner.uuid.equals(player.getGameProfile().id()) ? friendRights : scr.friendRights;
 				int or = (scr.rightsFor(player) & ScreenRights.MANAGE_OTHER_RIGHTS) == 0 ? scr.otherRights : otherRights;
 
 				if(scr.friendRights != fr || scr.otherRights != or)
@@ -102,7 +100,6 @@ public class ManageRightsAndUpdgradesControl extends ScreenControl {
 	}
 	
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public void handleClient(BlockPos pos, BlockSide side, ScreenBlockEntity tes, IPayloadContext ctx) {
 		net.minecraft.world.entity.player.Player player = ctx.player();
 		switch (type) {

@@ -4,19 +4,17 @@
 
 package net.montoyo.wd.client.gui;
 
-import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.montoyo.wd.WebDisplays;
@@ -28,7 +26,6 @@ import net.montoyo.wd.utilities.math.Vector3i;
 import net.montoyo.wd.utilities.data.BlockSide;
 import net.montoyo.wd.utilities.serialization.NameUUIDPair;
 import net.montoyo.wd.utilities.serialization.Util;
-import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nullable;
 import javax.swing.filechooser.FileSystemView;
@@ -43,12 +40,12 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.function.Supplier;
 
-import static net.montoyo.wd.client.gui.GuiMinePad.getChar;
+
 
 public class GuiServer extends WDScreen {
 	
-	private static final ResourceLocation BG_IMAGE = ResourceLocation.fromNamespaceAndPath("webdisplays", "textures/gui/server_bg.png");
-	private static final ResourceLocation FG_IMAGE = ResourceLocation.fromNamespaceAndPath("webdisplays", "textures/gui/server_fg.png");
+	private static final Identifier BG_IMAGE = Identifier.fromNamespaceAndPath("webdisplays", "textures/gui/server_bg.png");
+	private static final Identifier FG_IMAGE = Identifier.fromNamespaceAndPath("webdisplays", "textures/gui/server_fg.png");
 	private static final HashMap<String, Method> COMMAND_MAP = new HashMap<>();
 	private static final int MAX_LINE_LEN = 32;
 	private static final int MAX_LINES = 12;
@@ -99,72 +96,44 @@ public class GuiServer extends WDScreen {
 	}
 	
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float ptt) {
+	public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float ptt) {
 		super.render(graphics, mouseX, mouseY, ptt);
 		
 		int x = (width - 256) / 2;
 		int y = (height - 176) / 2;
 
 //        RenderSystem.enableTexture();
-		RenderSystem.setShaderTexture(0, BG_IMAGE);
-		RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-		graphics.blit(BG_IMAGE, x, y, 0, 0, 256, 256);
+		graphics.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, BG_IMAGE, x, y, 0, 0, 256, 256, 256, 256);
 
 		x += 18;
 		y += 18;
 		
 		for (int i = 0; i < lines.size(); i++) {
 			if (selectedLine == i) {
-				drawWhiteQuad(x - 1, y - 2, font.width(lines.get(i)) + 1, 12);
-				graphics.drawString(Minecraft.getInstance().font, lines.get(i), x, y, 0xFF129700, false);
+				graphics.fill(x - 1, y - 2, x + font.width(lines.get(i)), y + 10, 0xFFFFFFFF);
+				graphics.text(Minecraft.getInstance().font, lines.get(i), x, y, 0xFF129700, false);
 			} else
-				graphics.drawString(Minecraft.getInstance().font, lines.get(i), x, y, 0xFFFFFFFF, false);
+				graphics.text(Minecraft.getInstance().font, lines.get(i), x, y, 0xFFFFFFFF, false);
 			
 			y += 12;
 		}
 		
 		if (!promptLocked) {
 			if (queue.isEmpty()) {
-				x = graphics.drawString(Minecraft.getInstance().font, userPrompt, x, y, 0xFFFFFFFF, false);
-				x = graphics.drawString(Minecraft.getInstance().font, prompt, x, y, 0xFFFFFFFF, false);
+				graphics.text(font, userPrompt, x, y, 0xFFFFFFFF, false);
+				x += font.width(userPrompt);
+				graphics.text(font, prompt, x, y, 0xFFFFFFFF, false);
+				x += font.width(prompt);
 			} else {
-				x = graphics.drawString(Minecraft.getInstance().font, tr("press_for_more"), x, y, 0xFFFFFFFF, false);
+				graphics.text(font, tr("press_for_more"), x, y, 0xFFFFFFFF, false);
+				x += font.width(tr("press_for_more"));
 			}
 		}
 		
 		if (!uploadWizard && blinkTime < 5)
-			drawWhiteQuad(x + 1, y, 6, 8);
+			graphics.fill(x + 1, y, x + 7, y + 8, 0xFFFFFFFF);
+	}
 
-//        RenderSystem.enableTexture();
-		RenderSystem.enableBlend();
-		RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-		RenderSystem.setShaderTexture(0, FG_IMAGE);
-		RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-//        blit(graphics,(width - 256) / 2, (height - 176) / 2, 0, 0, 256, 176);
-	}
-	
-	private void drawWhiteQuad(int x, int y, int w, int h) {
-		float xd = (float) x;
-		float xd2 = (float) (x + w);
-		float yd = (float) y;
-		float yd2 = (float) (y + h);
-		float zd = (float) getBlitOffset();
-
-		RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-		RenderSystem.setShader(GameRenderer::getPositionShader);
-		Tesselator t = Tesselator.getInstance();
-		BufferBuilder bb = t.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-		bb.addVertex(xd, yd2, zd);
-		bb.addVertex(xd2, yd2, zd);
-		bb.addVertex(xd2, yd, zd);
-		bb.addVertex(xd, yd, zd);
-		BufferUploader.drawWithShader(bb.buildOrThrow());
-	}
-	
-	private float getBlitOffset() {
-		return 0;
-	}
-	
 	@Override
 	public void tick() {
 		super.tick();
@@ -181,7 +150,7 @@ public class GuiServer extends WDScreen {
 					accessTime = 20;
 				} else {
 					if (accessSound == null) {
-						accessSound = new SimpleSoundInstance(WebDisplays.INSTANCE.soundServer.getLocation(), SoundSource.MASTER, 1.0f, 1.0f, RandomSource.create(), true, 0, SoundInstance.Attenuation.NONE, 0.0f, 0.0f, 0.0f, false);
+						accessSound = new SimpleSoundInstance(WebDisplays.INSTANCE.soundServer.location(), SoundSource.MASTER, 1.0f, 1.0f, RandomSource.create(), true, 0, SoundInstance.Attenuation.NONE, 0.0f, 0.0f, 0.0f, false);
 						minecraft.getSoundManager().play(accessSound);
 					}
 					
@@ -238,20 +207,15 @@ public class GuiServer extends WDScreen {
 	
 	@Override
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-		if (keyCode == GLFW.GLFW_KEY_ESCAPE && !uploadWizard) {
-			Minecraft.getInstance().setScreen(null);
+		if (keyCode == InputConstants.KEY_ESCAPE && !uploadWizard) {
+			Minecraft.getInstance().gui.setScreen(null);
 			return true;
 		}
 		
-		getChar(keyCode, scanCode).ifPresent(c -> {
-			try {
-				keyTyped(c, keyCode, modifiers);
-			} catch (IOException e) {
-				e.printStackTrace();
-			}
-		});
-		
-		try {
+        try {
+            if (!uploadWizard && (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER ||
+                    keyCode == InputConstants.KEY_BACKSPACE || keyCode == InputConstants.KEY_DOWN))
+                keyTyped((char)0, keyCode, modifiers);
 			return handleKeyboardInput(keyCode, true, () -> true);
 		} catch (IOException e) {
 			e.printStackTrace();
@@ -265,35 +229,35 @@ public class GuiServer extends WDScreen {
 		
 		if (uploadWizard) {
 			if (keyState) {
-				if (keyCode == GLFW.GLFW_KEY_UP) {
+				if (keyCode == InputConstants.KEY_UP) {
 					if (selectedLine > 3)
 						selectedLine--;
 					else if (uploadOffset > 0) {
 						uploadOffset--;
 						updateUploadScreen();
 					}
-				} else if (keyCode == GLFW.GLFW_KEY_DOWN) {
+				} else if (keyCode == InputConstants.KEY_DOWN) {
 					if (selectedLine < MAX_LINES - 1)
 						selectedLine++;
 					else if (uploadOffset + selectedLine - 2 < uploadFiles.size()) {
 						uploadOffset++;
 						updateUploadScreen();
 					}
-				} else if (keyCode == GLFW.GLFW_KEY_PAGE_DOWN) {
+				} else if (keyCode == InputConstants.KEY_PAGEDOWN) {
 					selectedLine = 3;
 					int dst = uploadOffset - (MAX_LINES - 3);
 					if (dst < 0)
 						dst = 0;
 					
 					selectFile(dst);
-				} else if (keyCode == GLFW.GLFW_KEY_PAGE_UP) {
+				} else if (keyCode == InputConstants.KEY_PAGEUP) {
 					selectedLine = 3;
 					int dst = uploadOffset + (MAX_LINES - 3);
 					if (dst >= uploadFiles.size())
 						dst = uploadFiles.size() - 1;
 					
 					selectFile(dst);
-				} else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+				} else if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
 					File file = uploadFiles.get(uploadOffset + selectedLine - 3);
 					
 					if (file.isDirectory()) {
@@ -301,13 +265,13 @@ public class GuiServer extends WDScreen {
 						updateUploadScreen();
 					} else
 						startFileUpload(file, true);
-				} else if (keyCode == GLFW.GLFW_KEY_F5) {
+				} else if (keyCode == InputConstants.KEY_F5) {
 					uploadCD(uploadDir);
 					updateUploadScreen();
 				}
 			}
 			
-			if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+			if (keyCode == InputConstants.KEY_ESCAPE) {
 				quitUploadWizard();
 				return true; //Don't let the screen handle this
 			}
@@ -317,16 +281,16 @@ public class GuiServer extends WDScreen {
 			boolean value = booleanSupplier.get();
 			
 			if (keyState) {
-				boolean ctrl = Screen.hasControlDown();
+				boolean ctrl = Minecraft.getInstance().hasControlDown();
 				
-				if (keyCode == GLFW.GLFW_KEY_L && ctrl)
+				if (keyCode == InputConstants.KEY_L && ctrl)
 					lines.clear();
-				else if (keyCode == GLFW.GLFW_KEY_V && ctrl) {
+				else if (keyCode == InputConstants.KEY_V && ctrl) {
 					prompt += Minecraft.getInstance().keyboardHandler.getClipboard();
 					
 					if (prompt.length() > MAX_LINE_LEN)
 						prompt = prompt.substring(0, MAX_LINE_LEN);
-				} else if (keyCode == GLFW.GLFW_KEY_UP) {
+				} else if (keyCode == InputConstants.KEY_UP) {
 					if (lastCmd != null) {
 						String tmp = prompt;
 						prompt = lastCmd;
@@ -341,14 +305,20 @@ public class GuiServer extends WDScreen {
 	
 	@Override
 	public boolean charTyped(char codePoint, int modifiers) {
-		return super.charTyped(codePoint, modifiers);
+		try {
+            keyTyped(codePoint, -1, modifiers);
+            return true;
+        } catch (IOException e) {
+            Log.errorEx("Server input failed", e);
+            return false;
+        }
 		
 	}
 	
 	protected void keyTyped(char typedChar, int keyCode, int modifier) throws IOException {
 		//this.charTyped(typedChar, modifier);
 		
-		if (keyCode == GLFW.GLFW_KEY_DOWN) {
+		if (keyCode == InputConstants.KEY_DOWN) {
 			if (!queue.isEmpty()) {
 				writeLine(queue.remove(0));
 				return;
@@ -377,17 +347,17 @@ public class GuiServer extends WDScreen {
 		} else if (promptLocked)
 			return;
 		
-		if (keyCode == GLFW.GLFW_KEY_SPACE)
+		if (keyCode == InputConstants.KEY_SPACE)
 			typedChar = ' ';
 		if (
 				(typedChar == 'v' || typedChar == 'V') &&
 						(modifier & 2) == 2
 		) return;
 		
-		if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+		if (keyCode == InputConstants.KEY_BACKSPACE) {
 			if (prompt.length() > 0)
 				prompt = prompt.substring(0, prompt.length() - 1);
-		} else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+		} else if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
 			if (prompt.length() > 0) {
 				writeLine(userPrompt + prompt);
 				evaluateCommand(prompt);
@@ -517,7 +487,7 @@ public class GuiServer extends WDScreen {
 	
 	@CommandHandler("exit")
 	public void commandExit() {
-		minecraft.setScreen(null);
+		minecraft.gui.setScreen(null);
 	}
 	
 	@CommandHandler("access")
@@ -551,7 +521,7 @@ public class GuiServer extends WDScreen {
 	
 	@CommandHandler("quota")
 	public void commandQuota() {
-		if (!minecraft.player.getGameProfile().getId().equals(owner.uuid)) {
+		if (!minecraft.player.getGameProfile().id().equals(owner.uuid)) {
 			writeLine(tr("errowner"));
 			return;
 		}
@@ -673,7 +643,7 @@ public class GuiServer extends WDScreen {
 	
 	@CommandHandler("upload")
 	public void commandUpload(String[] args) {
-		if (!minecraft.player.getGameProfile().getId().equals(owner.uuid)) {
+		if (!minecraft.player.getGameProfile().id().equals(owner.uuid)) {
 			writeLine(tr("errowner"));
 			return;
 		}
@@ -705,7 +675,7 @@ public class GuiServer extends WDScreen {
 	
 	@CommandHandler("rm")
 	public void commandDelete(String[] args) {
-		if (!minecraft.player.getGameProfile().getId().equals(owner.uuid)) {
+		if (!minecraft.player.getGameProfile().id().equals(owner.uuid)) {
 			writeLine(tr("errowner"));
 			return;
 		}

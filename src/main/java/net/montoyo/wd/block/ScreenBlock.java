@@ -7,10 +7,10 @@ package net.montoyo.wd.block;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -27,7 +27,6 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
-import com.mojang.serialization.MapCodec;
 import net.montoyo.wd.WebDisplays;
 import net.montoyo.wd.config.CommonConfig;
 import net.montoyo.wd.core.DefaultUpgrade;
@@ -46,59 +45,48 @@ import net.montoyo.wd.utilities.serialization.Util;
 import org.jetbrains.annotations.NotNull;
 
 public class ScreenBlock extends BaseEntityBlock {
-    public static final MapCodec<ScreenBlock> CODEC = simpleCodec(ScreenBlock::new);
     public static final BooleanProperty hasTE = BooleanProperty.create("haste");
     public static final BooleanProperty emitting = BooleanProperty.create("emitting");
     private static final Property<?>[] properties = new Property<?>[]{hasTE, emitting};
 
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
-    }
 
     public ScreenBlock(Properties properties) {
-        super(properties.strength(1.5f, 10.f));
+        super(properties.pushReaction(PushReaction.IMMOVEABLE).strength(1.5f, 10.f));
         this.registerDefaultState(this.defaultBlockState().setValue(hasTE, false).setValue(emitting, false));
     }
 
     @Override
-    public void onRemove(BlockState p_60515_, Level p_60516_, BlockPos p_60517_, BlockState p_60518_, boolean p_60519_) {
-        // TODO: make this also get called on client?
-        if (p_60518_.getBlock() == p_60515_.getBlock()) return;
-
-        for (BlockSide value : BlockSide.values()) {
-            Vector3i vec = new Vector3i(p_60517_.getX(), p_60517_.getY(), p_60517_.getZ());
-            Multiblock.findOrigin(p_60516_, vec, value, null);
-            BlockPos bp = new BlockPos(vec.x, vec.y, vec.z);
-            if (!bp.equals(p_60517_)) {
-                p_60516_.removeBlockEntity(bp);
-                p_60516_.setBlock(
-                        bp, p_60516_.getBlockState(bp).setValue(hasTE, false),
-                        11
-                );
+    public void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        for (BlockSide side : BlockSide.values()) {
+            Vector3i vec = new Vector3i(pos);
+            Multiblock.findOrigin(level, vec, side, null);
+            BlockPos origin = vec.toBlock();
+            BlockState originState = level.getBlockState(origin);
+            if (!origin.equals(pos) && originState.getBlock() instanceof ScreenBlock && originState.getValue(hasTE)) {
+                level.removeBlockEntity(origin);
+                level.setBlock(origin, originState.setValue(hasTE, false), Block.UPDATE_ALL_IMMEDIATE);
             }
         }
-
-        super.onRemove(p_60515_, p_60516_, p_60517_, p_60518_, p_60519_);
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack heldItemStack, BlockState state, Level world, BlockPos position, Player player, InteractionHand hand, BlockHitResult hit) {
+    protected InteractionResult useItemOn(ItemStack heldItemStack, BlockState state, Level world, BlockPos position, Player player, InteractionHand hand, BlockHitResult hit) {
         ItemStack heldItem = heldItemStack;
         boolean isUpgrade = false;
         if (heldItem.isEmpty())
             heldItem = null; //Easier to work with
         else if (!(isUpgrade = heldItem.getItem() instanceof IUpgrade))
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         else if (heldItem.getItem() instanceof ItemLaserPointer)
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION; // laser pointer already handles stuff
+            return InteractionResult.TRY_WITH_EMPTY_HAND; // laser pointer already handles stuff
 
         // handling the off hand leads to double clicking
         if (!isUpgrade && hand == InteractionHand.OFF_HAND)
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
 
-        if (world.isClientSide)
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (world.isClientSide())
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
 
         boolean sneaking = player.isShiftKeyDown();
         Vector3i pos = new Vector3i(position);
@@ -117,12 +105,12 @@ public class ScreenBlock extends BaseEntityBlock {
                 else
                     (new SetURLData(pos, scr.side, scr.url)).sendTo((ServerPlayer) player);
 
-                return ItemInteractionResult.SUCCESS;
+                return InteractionResult.SUCCESS;
             } else if (heldItem != null) {
                 if (!te.hasUpgrade(side, heldItem)) {
                     if ((scr.rightsFor(player) & ScreenRights.MANAGE_UPGRADES) == 0) {
                         Util.toast(player, "restrictions");
-                        return ItemInteractionResult.CONSUME;
+                        return InteractionResult.CONSUME;
                     }
 
                     if (te.addUpgrade(side, heldItem, player, false)) {
@@ -135,12 +123,12 @@ public class ScreenBlock extends BaseEntityBlock {
                     } else
                         Util.toast(player, "upgradeError");
 
-                    return ItemInteractionResult.CONSUME;
+                    return InteractionResult.CONSUME;
                 }
             } else {
                 if ((scr.rightsFor(player) & ScreenRights.INTERACT) == 0) {
                     Util.toast(player, "restrictions");
-                    return ItemInteractionResult.CONSUME;
+                    return InteractionResult.CONSUME;
                 }
 
                 Vector2i tmp = new Vector2i();
@@ -151,33 +139,33 @@ public class ScreenBlock extends BaseEntityBlock {
 
                 if (hit2pixels(side, hit.getBlockPos(), new Vector3i(hit.getBlockPos()), scr, hitX, hitY, hitZ, tmp))
                     te.click(side, tmp);
-                return ItemInteractionResult.CONSUME;
+                return InteractionResult.CONSUME;
             }
         }
 //        else if(sneaking) {
 //            Util.toast(player, "turnOn");
-//            return ItemInteractionResult.SUCCESS;
+//            return InteractionResult.SUCCESS;
 //        }
 
         Vector2i size = Multiblock.measure(world, pos, side);
         if (size.x < 2 && size.y < 2) {
             Util.toast(player, "tooSmall");
-            return ItemInteractionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
 
         if (size.x > CommonConfig.Screen.maxScreenSizeX || size.y > CommonConfig.Screen.maxScreenSizeY) {
             Util.toast(player, "tooBig", CommonConfig.Screen.maxScreenSizeX, CommonConfig.Screen.maxScreenSizeY);
-            return ItemInteractionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
 
         Vector3i err = Multiblock.check(world, pos, size, side);
         if (err != null) {
             Util.toast(player, "invalid", err.toString());
-            return ItemInteractionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
 
         boolean created = false;
-        Log.info("Player %s (UUID %s) created a screen at %s of size %dx%d", player.getName(), player.getGameProfile().getId().toString(), pos.toString(), size.x, size.y);
+        Log.info("Player %s (UUID %s) created a screen at %s of size %dx%d", player.getName(), player.getGameProfile().id().toString(), pos.toString(), size.x, size.y);
 
         if (te == null) {
             BlockPos bp = pos.toBlock();
@@ -187,13 +175,13 @@ public class ScreenBlock extends BaseEntityBlock {
         }
 
         te.addScreen(side, size, null, player, true);
-        return ItemInteractionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
     @Override
-    public void neighborChanged(BlockState state, Level world, BlockPos pos, Block block, BlockPos source,
+    public void neighborChanged(BlockState state, Level world, BlockPos pos, Block block, net.minecraft.world.level.redstone.Orientation source,
                                 boolean isMoving) {
-        if (block != this && !world.isClientSide && !state.getValue(emitting)) {
+        if (block != this && !world.isClientSide() && !state.getValue(emitting)) {
             for (BlockSide side : BlockSide.values()) {
                 Vector3i vec = new Vector3i(pos);
                 Multiblock.findOrigin(world, vec, side, null);
@@ -265,7 +253,7 @@ public class ScreenBlock extends BaseEntityBlock {
     /************************************************* DESTRUCTION HANDLING *************************************************/
 
     private void onDestroy(Level world, BlockPos pos, Player ply) {
-        if (!world.isClientSide) {
+        if (!world.isClientSide()) {
             Vector3i bp = new Vector3i(pos);
             Multiblock.BlockOverride override = new Multiblock.BlockOverride(bp, Multiblock.OverrideAction.SIMULATE);
 
@@ -288,15 +276,15 @@ public class ScreenBlock extends BaseEntityBlock {
 
     @Override
     public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player,
-                                       boolean willHarvest, FluidState fluid) {
+                                       ItemStack tool, boolean willHarvest, FluidState fluid) {
         onDestroy(level, pos, player);
-        return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
+        return super.onDestroyedByPlayer(state, level, pos, player, tool, willHarvest, fluid);
     }
 
     @Override
     public void setPlacedBy(Level world, @NotNull BlockPos pos, @NotNull BlockState
-            state, @org.jetbrains.annotations.Nullable LivingEntity whoDidThisShit, @NotNull ItemStack stack) {
-        if (world.isClientSide)
+            state, @org.jetbrains.annotations.Nullable LivingEntity placer, @NotNull ItemStack stack) {
+        if (world.isClientSide())
             return;
 
         Multiblock.BlockOverride override = new Multiblock.BlockOverride(new Vector3i(pos), Multiblock.OverrideAction.IGNORE);
@@ -312,17 +300,13 @@ public class ScreenBlock extends BaseEntityBlock {
         for (Vector3i neighbor : neighbors) {
             if (world.getBlockState(neighbor.toBlock()).getBlock() instanceof ScreenBlock) {
                 for (BlockSide bs : BlockSide.values())
-                    destroySide(world, neighbor.clone(), bs, override, (whoDidThisShit instanceof Player) ? ((Player) whoDidThisShit) : null);
+                    destroySide(world, neighbor.clone(), bs, override, (placer instanceof Player) ? ((Player) placer) : null);
             }
         }
     }
 
     /************************************************* STUFF THAT'S UNLIKELY TO BE TOUCHED BUT NEEDS TO BE HERE *************************************************/
 
-    @Override
-    public @NotNull PushReaction getPistonPushReaction(BlockState state) {
-        return PushReaction.IGNORE;
-    }
 
     @Override
     public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {

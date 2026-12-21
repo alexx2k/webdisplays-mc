@@ -4,14 +4,13 @@
 
 package net.montoyo.wd.entity;
 
-import com.cinemamod.mcef.MCEFBrowser;
-import org.cef.event.CefMouseEvent;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import de.keksuccino.rinku.RinkuBrowser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -55,7 +54,6 @@ import net.montoyo.wd.utilities.math.Vector3f;
 import net.montoyo.wd.utilities.math.Vector3i;
 import net.montoyo.wd.utilities.serialization.NameUUIDPair;
 import net.montoyo.wd.utilities.serialization.TypeData;
-import net.montoyo.wd.utilities.browser.WDClientBrowser;
 import org.cef.browser.CefBrowser;
 
 import javax.annotation.Nonnull;
@@ -66,7 +64,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 
-import net.minecraft.core.HolderLookup;
 
 public class ScreenBlockEntity extends BlockEntity {
     public ScreenBlockEntity(BlockPos arg2, BlockState arg3) {
@@ -111,12 +108,8 @@ public class ScreenBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-
-        ListTag list = tag.getList("WDScreens", Tag.TAG_COMPOUND);
-        if (list.isEmpty())
-            return;
+    protected void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
 
         // very important to close these
         for (ScreenData screen : screens) {
@@ -127,36 +120,31 @@ public class ScreenBlockEntity extends BlockEntity {
         }
 
         screens.clear();
-        for (int i = 0; i < list.size(); i++)
-            screens.add(ScreenData.deserialize(list.getCompound(i), registries));
+        for (CompoundTag screen : tag.listOrEmpty("WDScreens", CompoundTag.CODEC))
+            screens.add(ScreenData.deserialize(screen, tag.lookup()));
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = new CompoundTag();
-        saveAdditional(tag, registries);
-        return tag;
+    public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
+        return saveCustomOnly(registries);
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
-        loadAdditional(tag, registries);
+    public void handleUpdateTag(ValueInput tag) {
+        loadAdditional(tag);
         for (ScreenData screen : screens) {
             if (screen.browser == null) screen.createBrowser(this, false);
-            if (screen.browser != null) screen.browser.loadURL(screen.url);
         }
         updateAABB();
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
 
-        ListTag list = new ListTag();
+        var list = tag.list("WDScreens", CompoundTag.CODEC);
         for (ScreenData scr : screens)
-            list.add(scr.serialize(registries));
-
-        tag.put("WDScreens", list);
+            list.add(scr.serialize(level.registryAccess()));
     }
 
     public ScreenData addScreen(BlockSide side, Vector2i size, @Nullable Vector2i resolution, @Nullable Player owner, boolean sendUpdate) {
@@ -203,7 +191,7 @@ public class ScreenBlockEntity extends BlockEntity {
 
         ret.clampResolution();
 
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             ret.setupRedstoneStatus(level, getBlockPos());
 
             if (sendUpdate)
@@ -212,7 +200,7 @@ public class ScreenBlockEntity extends BlockEntity {
 
         screens.add(ret);
 
-        if (level.isClientSide)
+        if (level.isClientSide())
             updateAABB();
         else
             setChanged();
@@ -248,7 +236,7 @@ public class ScreenBlockEntity extends BlockEntity {
             }
         screens.clear();
 
-        if (!level.isClientSide)
+        if (!level.isClientSide())
             setChanged();
     }
 
@@ -282,8 +270,8 @@ public class ScreenBlockEntity extends BlockEntity {
         // Reset video sync state when URL changes
         scr.resetSyncState();
 
-        if (level.isClientSide) {
-            // MCEF gets into a stuck state when the browser navigates to about:blank — subsequent
+        if (level.isClientSide()) {
+            // Rinku gets into a stuck state when the browser navigates to about:blank — subsequent
             // loadURL() calls don't render. To make Turn Off → Set New URL work, close & recreate
             // the browser on ANY transition involving about:blank. Reported by BrotherBill 2026-05-29.
             // Pure URL→URL transitions still use loadURL (cheap, keeps history/cookies).
@@ -319,7 +307,7 @@ public class ScreenBlockEntity extends BlockEntity {
             return;
         }
 
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             if (screens.get(idx).browser != null) {
                 screens.get(idx).browser.close(true);
                 screens.get(idx).browser = null;
@@ -329,7 +317,7 @@ public class ScreenBlockEntity extends BlockEntity {
 
         screens.remove(idx);
 
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             if (screens.isEmpty()) //No more screens: remove tile entity
                 level.setBlockAndUpdate(getBlockPos(), BlockRegistry.SCREEN_BLOCk.get().defaultBlockState().setValue(ScreenBlock.hasTE, false));
             else
@@ -352,7 +340,7 @@ public class ScreenBlockEntity extends BlockEntity {
         scr.resolution = res;
         scr.clampResolution();
 
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             WebDisplays.PROXY.screenUpdateResolutionInGui(new Vector3i(getBlockPos()), side, res);
 
             if (scr.browser != null) {
@@ -393,14 +381,14 @@ public class ScreenBlockEntity extends BlockEntity {
             return;
         }
 
-        if (level.isClientSide)
+        if (level.isClientSide())
             Log.warning("TileEntityScreen.click() from client side is useless...");
         else if (getLaserUser(scr) == null)
             WDNetworkRegistry.sendToNear(level, getBlockPos(), WebDisplays.INSTANCE.screenBroadcastRadius, S2CMessageScreenUpdate.click(this, side, ClickControl.ControlType.CLICK, vec));
     }
 
     public void handleMouseEvent(BlockSide side, ClickControl.ControlType event, @Nullable Vector2i vec, int button) {
-        if (button > 1) return; // buttons above 1 crash the game
+        if (button > 2) return;
 
         ScreenData scr = getScreen(side);
         if (scr == null) {
@@ -408,10 +396,14 @@ public class ScreenBlockEntity extends BlockEntity {
             return;
         }
 
-        if (scr.browser instanceof MCEFBrowser mcefBrowser) {
-            if (button == 1) button = 0;
-            else if (button == 0) button = 1;
-
+        if (scr.browser instanceof RinkuBrowser mcefBrowser) {
+            // In-world right click activates the primary browser button.
+            button = switch (button) {
+                case 1 -> com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+                case 0 -> com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
+                case 2 -> com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE;
+                default -> -1;
+            };
             if (event == ClickControl.ControlType.CLICK) {
                 mcefBrowser.sendMouseMove(vec.x, vec.y);                                            //Move to target
                 mcefBrowser.sendMousePress(vec.x, vec.y, button);                              //Press
@@ -420,24 +412,8 @@ public class ScreenBlockEntity extends BlockEntity {
                 mcefBrowser.sendMouseMove(vec.x, vec.y);                                            //Move to target
                 mcefBrowser.sendMousePress(vec.x, vec.y, button);                              //Press
             } else if (event == ClickControl.ControlType.MOVE) {
-                // For drag operations, we need to send mouse move with button modifiers
-                // button >= 0 means a button is being held during the move (drag)
-                if (button >= 0 && mcefBrowser instanceof WDClientBrowser wdBrowser) {
-                    // Calculate modifiers based on which button is held
-                    // BUTTON1_MASK=16 (left), BUTTON2_MASK=32 (middle), BUTTON3_MASK=64 (right)
-                    int modifiers = switch (button) {
-                        case 0 -> 16;  // Left button (BUTTON1_MASK)
-                        case 1 -> 64;  // Right button (BUTTON3_MASK) - note: already swapped above
-                        case 2 -> 32;  // Middle button (BUTTON2_MASK)
-                        default -> 0;
-                    };
-                    // MOUSE_MOVED = 503
-                    // CefMouseEvent constructor order is: (id, x, y, clickCount, button, modifiers)
-                    CefMouseEvent mouseEvent = new CefMouseEvent(503, vec.x, vec.y, 0, button, modifiers);
-                    wdBrowser.sendMouseEventPublic(mouseEvent);
-                } else {
-                    mcefBrowser.sendMouseMove(vec.x, vec.y);                                        //Move (no drag)
-                }
+                // Rinku tracks the pressed-button mask for drag events.
+                mcefBrowser.sendMouseMove(vec.x, vec.y);
             }
             else if (event == ClickControl.ControlType.UP)
                 mcefBrowser.sendMouseRelease(scr.lastMousePos.x, scr.lastMousePos.y, button);  //Release
@@ -458,7 +434,7 @@ public class ScreenBlockEntity extends BlockEntity {
 //			return;
 //		}
 //
-//		if (level.isClientSide) {
+//		if (level.isClientSide()) {
 //			if (scr.browser != null)
 //				scr.browser.runJS("if(typeof webdisplaysRedstoneCallback == \"function\") webdisplaysRedstoneCallback(" + vec.x + ", " + vec.y + ", " + redstoneLevel + ");", "");
 //		} else {
@@ -482,7 +458,7 @@ public class ScreenBlockEntity extends BlockEntity {
 //	}
 //
 //	public void handleJSRequest(ServerPlayer src, BlockSide side, int reqId, JSServerRequest req, Object[] data) {
-//		if (level.isClientSide) {
+//		if (level.isClientSide()) {
 //			Log.error("Called handleJSRequest client-side");
 //			return;
 //		}
@@ -494,8 +470,8 @@ public class ScreenBlockEntity extends BlockEntity {
 //			return;
 //		}
 //
-//		if (!scr.owner.uuid.equals(src.getGameProfile().getId())) {
-//			Log.warning("Player %s (UUID %s) tries to use the redstone output API on a screen he doesn't own!", src.getName(), src.getGameProfile().getId().toString());
+//		if (!scr.owner.uuid.equals(src.getGameProfile().id())) {
+//			Log.warning("Player %s (UUID %s) tries to use the redstone output API on a screen he doesn't own!", src.getName(), src.getGameProfile().id().toString());
 //			WDNetworkRegistry.INSTANCE.send(PacketDistributor.PLAYER.with(() -> src), new S2CMessageJSResponse(reqId, req, 403, "Only the owner can do that"));
 //			return;
 //		}
@@ -549,14 +525,14 @@ public class ScreenBlockEntity extends BlockEntity {
 
     @Override
     public void onLoad() {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             WebDisplays.PROXY.trackScreen(this, true);
         }
     }
 
     @Override
     public void onChunkUnloaded() {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             WebDisplays.PROXY.trackScreen(this, false);
 
             for (ScreenData scr : screens) {
@@ -624,10 +600,7 @@ public class ScreenBlockEntity extends BlockEntity {
 
     @Nonnull
     public net.minecraft.world.phys.AABB getRenderBoundingBox() {
-        // INFINITE bounds in diagnostic mode (-Dwebdisplays.diag=true) defeats frustum/chunk-section
-        // culling completely so we can isolate non-culling causes. In normal mode, return the
-        // inflated renderBB (computed in updateAABB).
-        return Log.RENDER_DIAG ? AABB.INFINITE : renderBB;
+        return renderBB;
     }
 
     /**
@@ -738,12 +711,12 @@ public class ScreenBlockEntity extends BlockEntity {
     public void setRemoved() {
         super.setRemoved();
 
-        if (level != null && level.isClientSide)
+        if (level != null && level.isClientSide())
             onChunkUnloaded();
     }
 
     public void addFriend(ServerPlayer ply, BlockSide side, NameUUIDPair pair) {
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             ScreenData scr = getScreen(side);
             if (scr == null) {
                 Log.error("Tried to add friend to invalid screen side %s", side.toString());
@@ -759,7 +732,7 @@ public class ScreenBlockEntity extends BlockEntity {
     }
 
     public void removeFriend(ServerPlayer ply, BlockSide side, NameUUIDPair pair) {
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             ScreenData scr = getScreen(side);
             if (scr == null) {
                 Log.error("Tried to remove friend from invalid screen side %s", side.toString());
@@ -775,7 +748,7 @@ public class ScreenBlockEntity extends BlockEntity {
     }
 
     public void setRights(ServerPlayer ply, BlockSide side, int fr, int or) {
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             ScreenData scr = getScreen(side);
             if (scr == null) {
                 Log.error("Tried to change rights of invalid screen on side %s", side.toString());
@@ -804,11 +777,11 @@ public class ScreenBlockEntity extends BlockEntity {
 
         if (Log.DEBUG_KEYBOARD) {
             Log.debug("[Keyboard] ScreenBlockEntity.type(): side=%s, isClientSide=%s, sender=%s, textLen=%d",
-                side, level.isClientSide, sender != null ? sender.getName().getString() : "null", text.length());
+                side, level.isClientSide(), sender != null ? sender.getName().getString() : "null", text.length());
         }
 
-        if (level.isClientSide) {
-            if (scr.browser instanceof MCEFBrowser mcefBrowser) {
+        if (level.isClientSide()) {
+            if (scr.browser instanceof RinkuBrowser mcefBrowser) {
                 try {
                     if (text.startsWith("t")) {
                         for (int i = 1; i < text.length(); i++) {
@@ -822,20 +795,9 @@ public class ScreenBlockEntity extends BlockEntity {
                         TypeData[] data = WebDisplays.GSON.fromJson(text, TypeData[].class);
 
                         for (TypeData ev : data) {
-                            if (ev.getKeyCode() == 257) {
-                                ev = new TypeData(
-                                        ev.getAction(),
-                                        10, ev.getModifier(),
-                                        ev.getScanCode()
-                                );
-                            }
-
                             switch (ev.getAction()) {
-                                case PRESS -> {
-                                    mcefBrowser.sendKeyPress(ev.getKeyCode(), ev.getScanCode(), ev.getModifier());
-                                    if (ev.getKeyCode() == 10)
-                                        mcefBrowser.sendKeyTyped('\r', ev.getModifier());
-                                }
+                                case PRESS ->
+                                        mcefBrowser.sendKeyPress(ev.getKeyCode(), ev.getScanCode(), ev.getModifier());
                                 case RELEASE ->
                                         mcefBrowser.sendKeyRelease(ev.getKeyCode(), ev.getScanCode(), ev.getModifier());
                                 case TYPE ->
@@ -867,7 +829,7 @@ public class ScreenBlockEntity extends BlockEntity {
     }
 
 //	public void updateUpgrades(BlockSide side, ItemStack[] upgrades) {
-//		if (!level.isClientSide) {
+//		if (!level.isClientSide()) {
 //			Log.error("Tried to call TileEntityScreen.updateUpgrades() from server side...");
 //			return;
 //		}
@@ -891,7 +853,7 @@ public class ScreenBlockEntity extends BlockEntity {
 
     //If equal is null, no duplicate check is preformed
     public boolean addUpgrade(BlockSide side, ItemStack is, @Nullable Player player, boolean abortIfExisting) {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             IUpgrade itemAsUpgrade = (IUpgrade) is.getItem();
             ScreenData scr = getScreen(side);
 //            if (abortIfExisting && scr.upgrades.stream().anyMatch(otherStack -> itemAsUpgrade.isSameUpgrade(is, otherStack)))
@@ -926,7 +888,7 @@ public class ScreenBlockEntity extends BlockEntity {
         isCopy.setCount(1);
 
         scr.upgrades.add(isCopy);
-        if (player != null && !player.level().isClientSide) {
+        if (player != null && !player.level().isClientSide()) {
             WDNetworkRegistry.sendToNear(level, getBlockPos(), WebDisplays.INSTANCE.screenBroadcastRadius, S2CMessageScreenUpdate.upgrade(this, side, true, is));
             itemAsUpgrade.onInstall(this, side, player, isCopy);
             playSoundAt(WebDisplays.INSTANCE.soundUpgradeAdd, getBlockPos(), 1.0f, 1.0f);
@@ -963,7 +925,7 @@ public class ScreenBlockEntity extends BlockEntity {
     }
 
     public void removeUpgrade(BlockSide side, ItemStack is, @Nullable Player player) {
-        if (level.isClientSide)
+        if (level.isClientSide())
             return;
 
         ScreenData scr = getScreen(side);
@@ -990,7 +952,7 @@ public class ScreenBlockEntity extends BlockEntity {
         if (idxToRemove >= 0) {
             dropUpgrade(scr.upgrades.get(idxToRemove), side, player);
             scr.upgrades.remove(idxToRemove);
-            if (player != null && !player.level().isClientSide) {
+            if (player != null && !player.level().isClientSide()) {
                 WDNetworkRegistry.sendToNear(level, getBlockPos(), WebDisplays.INSTANCE.screenBroadcastRadius, S2CMessageScreenUpdate.upgrade(this, side, false, is));
                 playSoundAt(WebDisplays.INSTANCE.soundUpgradeDel, getBlockPos(), 1.0f, 1.0f);
             }
@@ -1020,7 +982,7 @@ public class ScreenBlockEntity extends BlockEntity {
     }
 
     private ScreenData getScreenForLaserOp(BlockSide side, Player ply) {
-        if (level.isClientSide)
+        if (level.isClientSide())
             return null;
 
         ScreenData scr = getScreen(side);
@@ -1046,10 +1008,10 @@ public class ScreenBlockEntity extends BlockEntity {
         if (scr != null) {
             if (down) {
                 // Button press event
-                WDNetworkRegistry.sendToNear(level, getBlockPos(), WebDisplays.INSTANCE.screenBroadcastRadius, S2CMessageScreenUpdate.laserEvent(this, side, ClickControl.ControlType.DOWN, pos, button));
+                WDNetworkRegistry.sendToNearExcept(level, getBlockPos(), WebDisplays.INSTANCE.screenBroadcastRadius, S2CMessageScreenUpdate.laserEvent(this, side, ClickControl.ControlType.DOWN, pos, button), (ServerPlayer) ply);
             } else {
                 // Move event (with or without button held for drag)
-                WDNetworkRegistry.sendToNear(level, getBlockPos(), WebDisplays.INSTANCE.screenBroadcastRadius, S2CMessageScreenUpdate.laserEvent(this, side, ClickControl.ControlType.MOVE, pos, button));
+                WDNetworkRegistry.sendToNearExcept(level, getBlockPos(), WebDisplays.INSTANCE.screenBroadcastRadius, S2CMessageScreenUpdate.laserEvent(this, side, ClickControl.ControlType.MOVE, pos, button), (ServerPlayer) ply);
             }
         }
     }
@@ -1060,7 +1022,7 @@ public class ScreenBlockEntity extends BlockEntity {
         if (scr != null) {
             if (getLaserUser(scr) == ply) {
                 scr.laserUser = null;
-                WDNetworkRegistry.sendToNear(level, getBlockPos(), WebDisplays.INSTANCE.screenBroadcastRadius, S2CMessageScreenUpdate.laserEvent(this, side, ClickControl.ControlType.UP, null, button));
+                WDNetworkRegistry.sendToNearExcept(level, getBlockPos(), WebDisplays.INSTANCE.screenBroadcastRadius, S2CMessageScreenUpdate.laserEvent(this, side, ClickControl.ControlType.UP, null, button), (ServerPlayer) ply);
             }
         }
     }
@@ -1085,7 +1047,7 @@ public class ScreenBlockEntity extends BlockEntity {
 
         if (remove == null) return;
 
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             final ScreenData scrn = remove;
             remove.upgrades.forEach(is -> dropUpgrade(is, scrn.side, null));
         }
@@ -1097,7 +1059,7 @@ public class ScreenBlockEntity extends BlockEntity {
     }
 
     public void setOwner(BlockSide side, Player newOwner) {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             Log.error("Called TileEntityScreen.setOwner() on client...");
             return;
         }
@@ -1126,7 +1088,7 @@ public class ScreenBlockEntity extends BlockEntity {
             return;
         }
 
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             boolean oldWasVertical = scr.rotation.isVertical;
             scr.rotation = rot;
 
@@ -1150,7 +1112,7 @@ public class ScreenBlockEntity extends BlockEntity {
 //			return;
 //		}
 //
-//		if (level.isClientSide) {
+//		if (level.isClientSide()) {
 //			if (scr.browser != null)
 //				scr.browser.runJS(code, "");
 //		}
@@ -1166,7 +1128,7 @@ public class ScreenBlockEntity extends BlockEntity {
 
         scr.autoVolume = av;
 
-        if (level.isClientSide)
+        if (level.isClientSide())
             WebDisplays.PROXY.screenUpdateAutoVolumeInGui(new Vector3i(getBlockPos()), side, av);
         else {
             WDNetworkRegistry.sendToNear(level, getBlockPos(), WebDisplays.INSTANCE.screenBroadcastRadius, S2CMessageScreenUpdate.autoVolume(this, side, av));
@@ -1183,7 +1145,7 @@ public class ScreenBlockEntity extends BlockEntity {
         scr.ownerVolume = Math.max(0, Math.min(100, vol));
         scr.lastPushedVolume = -1.0f; // force next updateTrackDistance to push JS with new vol
 
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             WDNetworkRegistry.sendToNear(level, getBlockPos(), WebDisplays.INSTANCE.screenBroadcastRadius,
                     S2CMessageScreenUpdate.ownerVolume(this, side, scr.ownerVolume));
             setChanged();
@@ -1200,7 +1162,7 @@ public class ScreenBlockEntity extends BlockEntity {
         scr.userSyncEnabled = enabled;
         scr.updateSyncEnabled(); // Update the computed syncEnabled flag
 
-        if (level.isClientSide)
+        if (level.isClientSide())
             WebDisplays.PROXY.screenUpdateSyncEnabledInGui(new Vector3i(getBlockPos()), side, enabled);
         else {
             WDNetworkRegistry.sendToNear(level, getBlockPos(), WebDisplays.INSTANCE.screenBroadcastRadius, S2CMessageScreenUpdate.syncEnabled(this, side, enabled));
@@ -1213,7 +1175,7 @@ public class ScreenBlockEntity extends BlockEntity {
      * Used for video sync broadcasts.
      */
     public void broadcastToWatchers(BlockSide side, ScreenControl control) {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             Log.error("broadcastToWatchers called on client side");
             return;
         }
@@ -1290,7 +1252,7 @@ public class ScreenBlockEntity extends BlockEntity {
             if (bhr == null || bhr.getType() != HitResult.Type.BLOCK || bhr.getDirection().ordinal() != side.ordinal()) {
                 return BlockHitResult.miss(
                         vec32,
-                        bhr == null ? Direction.getNearest(look.x, look.y, look.z).getOpposite() : bhr.getDirection(),
+                        bhr == null ? Direction.getApproximateNearest(look).getOpposite() : bhr.getDirection(),
                         getBlockPos()
                 );
             }
